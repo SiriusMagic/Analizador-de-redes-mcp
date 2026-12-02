@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Redes"
 include(":app")
+include(":familia")
