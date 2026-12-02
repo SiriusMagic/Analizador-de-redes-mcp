@@ -3,13 +3,7 @@
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
     <string name="accept">OK</string>
-    <string name="done">Done</string>
     <string name="settings">Settings</string>
-    <string name="about">About</string>
-    <string name="privacy">Privacy policy</string>
-    <string name="version_title">Version</string>
-    <string name="themes">Themes</string>
-    <string name="accent">Accent colour</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -21,7 +15,6 @@
     <string name="accent_pink">Pink</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_green">Green</string>
-    <string name="mcp_title">MCP mode</string>
     <string name="mcp_online">Connected to the internet</string>
     <string name="mcp_connecting">Connecting…</string>
     <string name="mcp_offline">Offline</string>
@@ -29,7 +22,6 @@
     <string name="hub_link_permission">Link with Gateway Hub</string>
     <string name="summary_permission">Summary for Inicio</string>
     <string name="app_title">Network analyser</string>
-    <string name="mcp_settings_hint">Controlled from Arka: turning it on, allowing it locally and creating tokens.</string>
     <string name="tab_network">Network</string>
     <string name="tab_speed">Speed</string>
     <string name="tab_nearby">Nearby Wi‑Fi</string>

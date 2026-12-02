@@ -35,9 +35,13 @@ import com.zirakusa.redes.ui.theme.RedesColors
 import com.zirakusa.redes.ui.theme.RedesTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.zirakusa.familia.Languages
 
 /** Creates the state, reads the connection every 2 s while open, asks for the Wi‑Fi permissions and does what the screens ask. */
 class MainActivity : ComponentActivity() {
+    /** Ajustes › Idioma (family module, as in Stone). */
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Languages.wrap(newBase))
+
     private lateinit var state: RedesState
     private lateinit var phone: Phone
     private val allow = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions(); phone.scan(); state.refresh() }
