@@ -66,9 +66,10 @@ import com.zirakusa.redes.ui.theme.RedesColors
         }
     }
 
-/** A rounded card of rows. */
+/** A rounded card of rows; on the white theme it has a thin edge, since the card is as white as the page. */
 @Composable fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(RedesColors.Card), content = content)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(RedesColors.Card)
+        .then(if (RedesColors.isLight) Modifier.border(1.dp, RedesColors.Chip, RoundedCornerShape(24.dp)) else Modifier), content = content)
 
 /** One choice among a few, as a pill. */
 @Composable fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) =

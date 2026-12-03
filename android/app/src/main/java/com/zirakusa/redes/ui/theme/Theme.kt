@@ -42,7 +42,7 @@ private val Navy = Palette(Color(0xFF0D1828), Color(0xFF16243A), Color(0xFF22345
     Color(0xFFEFF3F8), Color(0xFF8C9AB0), light = false)
 private val Black = Palette(Color(0xFF000000), Color(0xFF1C1C1E), Color(0xFF2C2C2E), Color(0xFF242426), Color(0x66FFFFFF),
     Color(0xFFF2F2F2), Color(0xFF8E8E92), light = false)
-private val Light = Palette(Color(0xFFF2F2F5), Color(0xFFFFFFFF), Color(0xFFE3E3E8), Color(0xFFF7F7FA), Color(0x662A2A33),
+private val Light = Palette(Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFEEF0F3), Color(0xFFF7F7FA), Color(0x662A2A33),
     Color(0xFF121A26), Color(0xFF66748A), light = true)
 
 /**

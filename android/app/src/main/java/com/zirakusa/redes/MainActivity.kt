@@ -70,19 +70,19 @@ class MainActivity : ComponentActivity() {
             allowBle = { askBle.launch(ble.permission) },
             bleStart = { state.bleClear(); ble.start { d -> runOnUiThread { state.bleSeen(d) } } }, bleStop = { ble.stop() })
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
-        // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Señal» is shown.
+        // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is shown.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) {
             state.refresh(); state.bleState = ble.state()
-            if (state.tab == Tab.SIGNAL && state.page == Page.MAIN) launch { state.measureLatency() }
+            if ((state.tab == Tab.SIGNAL || state.tab == Tab.SPEED) && state.page == Page.MAIN) launch { state.measureLatency() }
             delay(2_000)
         } } }
         setContent {
             RedesTheme(state.themeMode, state.accent) {
                 val light = RedesColors.isLight
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
-                BackHandler(state.page != Page.MAIN || state.tab != Tab.NETWORK) {
+                BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
                     when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY -> state.page = Page.MAIN
-                        Page.MAIN -> state.tab = Tab.NETWORK }
+                        Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)
             }

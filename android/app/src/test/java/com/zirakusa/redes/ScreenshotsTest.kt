@@ -1,7 +1,16 @@
 package com.zirakusa.redes
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import com.zirakusa.redes.data.AccessPoint
+import com.zirakusa.redes.data.CellTech
+import com.zirakusa.redes.data.Security
+import com.zirakusa.redes.data.Sim
+import com.zirakusa.redes.data.Status
+import com.zirakusa.redes.data.WifiNow
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso.onView
@@ -68,12 +77,13 @@ class ScreenshotsTest {
             wifi = wifi.copy(dbm = -60 - (i / 10 % 4) * 3 - (i % 3)); state.refresh(); runBlocking { state.measureLatency() }; t += 2_000
         }
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
-        compose.onNodeWithContentDescription("Señal").performClick()
+        tab("Señal")
         compose.onNodeWithText("5 GHz (80 MHz)").assertExists(); compose.onNodeWithText("↓ 780  ↑ 650 Mbps").assertExists()
         compose.onNodeWithText("Roaming de punto de acceso").assertExists()
         shot("signal")
-        compose.onNodeWithContentDescription("Velocidad").performClick()
-        compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("AS27947\n190.152.10.20").assertExists()
+        tab("Velocidad")
+        compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("AS27947").assertExists()
+        compose.onNodeWithText("190.152.10.20").assertExists(); compose.onNodeWithText("Disponible").assertExists()
         shot("speed-path")
         state.page = Page.HISTORY
         compose.onNodeWithText("Historial de prueba de velocidad").assertExists()
@@ -99,13 +109,39 @@ class ScreenshotsTest {
         compose.onNodeWithText("Ver mis SIM").assertExists()
         state.phoneAsked = true
         compose.onNodeWithText("Abrir ajustes de la app").assertExists()
-        compose.onNodeWithContentDescription("Señal").performClick()
+        tab("Señal")
         compose.onNodeWithText("Aún no se han registrado cambios en puntos de acceso").assertExists()
         shot("signal-empty")
     }
 
     @get:Rule val compose = createComposeRule()
     private val values = MapValues()
+    /** A tab of the bottom bar, by its name. */
+    private fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+    /** «Velocidad» with the values of the owner's two screenshots: 2.4 GHz at 20 MHz, Wi‑Fi 4, two SIMs, the latency row. */
+    @Config(qualifiers = "es-w411dp-h1600dp-xhdpi")
+    @Test fun speedLikeTheScreenshots() {
+        val t = 1_763_700_000_000L
+        val rimtel = WifiNow("Rimtel", "aa:bb:cc:00:00:09", -49, 2412, 144, 4, Security.WPA2, widthMhz = 20)
+        val status = Status(Link.WIFI, true, false, rimtel, addresses = listOf("192.168.1.232"), gateway = "192.168.1.1")
+        val pinger = object : Pinger { override suspend fun gateway(address: String) = 9.0; override suspend fun internet() = 39.0 }
+        val meter = LatencyMeter(pinger, LatencyLog()) { t }
+        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { status },
+            { listOf(AccessPoint("Rimtel", "aa:bb:cc:00:00:09", 2412, -49, Security.WPA2, 20), AccessPoint("Lejos", "44:00:00:00:00:01", 2412, -92, Security.WPA2, 20)) },
+            cells = { listOf(Sim(1, "Claro EC", CellTech.G4, -97), Sim(2, "Movistar", CellTech.G4_PLUS, -93)) }, meter = meter,
+            launch = { block -> runBlocking { block() } }, model = "Infinix GT 30 Pro", clock = { t })
+        state.canName = true; state.canScan = true; state.canPhone = true; state.refresh(); runBlocking { state.measureLatency() }
+        compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
+        compose.onNodeWithText("Infinix GT 30 Pro").assertExists(); compose.onNodeWithText("192.168.1.232").assertExists()
+        compose.onNodeWithText("Justo").assertExists(); compose.onNodeWithText("Espectro").assertExists()
+        compose.onNodeWithText("SIM 1").assertExists(); compose.onNodeWithText("SIM 2").assertExists()
+        compose.onNodeWithText("Latencia de red").assertExists(); compose.onNodeWithText("9 ms").assertExists(); compose.onNodeWithText("39 ms").assertExists()
+        shot("speed-like-screenshots")
+        compose.onNodeWithText("Todos los resultados").performClick()
+        compose.onNodeWithText("Aún no hay pruebas. Toca «Iniciar prueba de velocidad».").assertExists()
+    }
+
     private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }
 
     @Test fun allScreens() {
@@ -114,14 +150,17 @@ class ScreenshotsTest {
         val state = RedesState(values, Runner(h, FakeServer(), Settings(values)), { Nets.wifi }, { Nets.around })
         state.canName = true; state.refresh()
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
+        compose.onNodeWithText("Iniciar prueba de velocidad").assertExists(); compose.onNodeWithText("Detección automática de servidor").assertExists()
+        shot("speed-home")
+        tab("Red")
         compose.onNodeWithText("Casa").assertExists(); compose.onNodeWithText("192.168.1.23").assertExists()
         shot("network")
-        compose.onNodeWithContentDescription("Velocidad").performClick()
+        tab("Velocidad")
         state.progress(Phase.DOWNLOAD, 187.0, 0.6f)
         compose.onNodeWithText("Mbps · Descarga").assertExists()
         shot("speed-running")
         state.progress(Phase.DONE, 0.0, 1f)
-        compose.onNodeWithContentDescription("Wi‑Fi cercanas").performClick()
+        tab("Escanear")
         compose.onNodeWithText("Permitir").assertExists()
         state.canScan = true
         compose.onNodeWithText("Cambia tu router al canal 1: hay menos redes que estorben.").assertExists()
@@ -140,7 +179,7 @@ class ScreenshotsTest {
         compose.onNodeWithText("Factores de velocidad del Wi‑Fi").assertExists(); compose.onNodeWithText("Justo").assertExists()
         compose.onNodeWithText("SIM 2").assertExists()
         shot("factors")
-        compose.onNodeWithContentDescription("Wi‑Fi cercanas").performClick()
+        tab("Escanear")
         compose.onNodeWithText("5 GHz (7)").assertExists(); compose.onNodeWithText("Conectada").assertExists()
         shot("spectrum-5")
         compose.onNodeWithText("2,4 GHz (5)").performClick()

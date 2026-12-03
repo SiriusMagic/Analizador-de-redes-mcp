@@ -49,7 +49,7 @@ import com.zirakusa.redes.ui.theme.RedesColors
  * «Descubrir»: the devices on your own network (Wi‑Fi tab: the router is «Portal», this phone «Yo») and the Bluetooth
  * LE ones nearby (listened to only while this tab is open). Nothing leaves the phone and nothing is kept.
  */
-@Composable fun DiscoverScreen(state: RedesState, actions: AppActions) = Sheet(stringResource(R.string.discover), onBack = { state.page = Page.MAIN }) {
+@Composable fun DiscoverScreen(state: RedesState, actions: AppActions, onBack: (() -> Unit)? = { state.page = Page.MAIN }) = Sheet(stringResource(R.string.discover), onBack = onBack) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Segmented(listOf(stringResource(R.string.wifi), stringResource(R.string.bluetooth)), tab, Modifier.fillMaxWidth()) { tab = it }
