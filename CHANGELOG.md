@@ -22,6 +22,17 @@
   punto de acceso con sus dBm al momento. Antes explica para qué es la cámara y deja **seguir sin ella** (solo el mapa).
   Sin ARCore ni servicios de Google: la ruta sale de los pasos (acelerómetro) y la brújula, sin permisos; la cámara
   solo se mira, ningún fotograma se guarda ni sale del teléfono. Hasta 20 exploraciones, fuera de copias.
+- **Escanear, renovada:** lupa para buscar por nombre o MAC; chips **Todos / 2,4 / 5 / 6 GHz** con cuántas redes hay;
+  tu red arriba con «CONECTADA», canal y dBm; dos pestañas: **Escaneo de SSID** (espectro de la banda y cada red con su
+  color, MAC, canal y dBm) y **Salud del canal** (cada canal con sus redes, ocupación y nota Excelente/Buena/Regular/Malo,
+  marcando «Tu canal» y el «Recomendado»).
+- **Página de cada punto de acceso** (toca una red): señal, canal y seguridad, el espectro con esa red resaltada y la tabla
+  completa: SSID, MAC, seguridad, canal y frecuencia, ancho, modo PHY (Wi‑Fi 4/5/6/7 y MIMO), velocidad PHY máxima,
+  potencia, utilización del canal, clientes y distancia aproximada (lo que el propio router anuncia, Android 11+).
+  **Editar** le pone un nombre tuyo, guardado solo en el teléfono y nunca enviado por MCP.
+- **Descubrir:** cada dispositivo con icono, nombre, insignia **Portal** o **Yo** y su IP; «Buscando en la red…» con
+  progreso; en Bluetooth, la pantalla **Acceso a dispositivos cercanos** con «Solicitar acceso».
+- **MCP:** nueva `network_channel_health` (la salud de cada canal de una banda), solo lectura.
 - **Barra inferior nueva** con cinco pestañas: Velocidad, Señal, Escanear (las Wi‑Fi cercanas), Descubrir y Red.
 - **Tema claro de fábrica**, con fondo blanco y tarjetas con borde fino (los demás temas siguen en Ajustes).
 

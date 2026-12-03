@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.zirakusa.redes.data.AccessPoint
+import com.zirakusa.redes.data.ApNames
 import com.zirakusa.redes.data.BleDevice
 import com.zirakusa.redes.data.BleList
 import com.zirakusa.redes.data.Device
@@ -44,7 +45,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER, NETWORK }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
-enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY }
+enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT }
 
 /**
  * The only owner of Redes' state: the connection now, the networks nearby, the speed test running (phase, live speed,
@@ -65,6 +66,10 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var cellSignal by mutableStateOf(emptyList<SimSample>()); private set
     private val cellLog = CellLog()
     private val placeBook = Places(kv)
+    private val apNames = ApNames(kv)
+    /** «Escanear»: the access point whose page is open (by MAC), and the names you gave them («Editar»). */
+    var apOpen by mutableStateOf<String?>(null); private set
+    private var nameStamp by mutableIntStateOf(0)
     /** «Plano de planta»: the explorations kept, newest first. */
     var surveys by mutableStateOf(surveyStore.list()); private set
     /** «Señal» shows «Plano de planta» (kept here so it is still open when an exploration ends). */
@@ -134,6 +139,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     fun refresh() {
         status = read(); nearby = look(); sims = cells()
+        apOpen?.let { b -> nearby.firstOrNull { it.bssid.equals(b, true) }?.let { apSeen = it } }
         val now = clock()
         signalLog.add(now, status.wifi)
         signal = signalLog.recent(now, SIGNAL_WINDOW)
@@ -153,6 +159,13 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     /** «Agregar lugar»: the Wi‑Fi's signal here, under [name]; false when there is no name or no Wi‑Fi. */
     fun addPlace(name: String): Boolean = (placeBook.add(name, status.wifi, clock()) != null).also { places = placeBook.list() }
     fun removePlace(name: String) { placeBook.remove(name); places = placeBook.list() }
+
+    /** Your name for an access point, or its own («Red oculta» is the screen's). */
+    fun apName(ap: AccessPoint): String { nameStamp; return apNames.of(ap.bssid) ?: ap.ssid }
+    fun renameAp(bssid: String, name: String) { apNames.set(bssid, name); nameStamp++ }
+    fun openAp(ap: AccessPoint) { apOpen = ap.bssid; apSeen = ap; page = Page.ACCESS_POINT }
+    /** The open access point as last seen (it stays even if the next scan misses it). */
+    var apSeen by mutableStateOf<AccessPoint?>(null); private set
 
     /** «Crear nueva exploración»: a walk from here, with the signal of now as its first reading. */
     fun startSurvey() {

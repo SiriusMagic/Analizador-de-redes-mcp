@@ -1,6 +1,7 @@
 package com.zirakusa.redes
 
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import com.zirakusa.redes.data.AccessPoint
+import com.zirakusa.redes.data.ApInfo
 import com.zirakusa.redes.data.CellTech
 import com.zirakusa.redes.data.Security
 import com.zirakusa.redes.data.Sim
@@ -96,8 +98,13 @@ class ScreenshotsTest {
         compose.onNodeWithText("Celular · Claro 4G").assertExists(); compose.onNodeWithText("DeUnaNET_5G").assertDoesNotExist()
         state.page = Page.DISCOVER
         compose.onNodeWithText("Dispositivos (6)").assertExists(); compose.onNodeWithText("Portal").assertExists()
-        compose.onNodeWithText("Yo (Samsung Galaxy A54)").assertExists(); compose.onNodeWithText("tele-sala.lan").assertExists()
+        compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("Yo").assertExists()
+        compose.onNodeWithText("tele-sala.lan").assertExists(); compose.onNodeWithText("192.168.0.34").assertExists()
         shot("discover-wifi")
+        state.bleState = BleState.NO_PERMISSION
+        compose.onNodeWithText("Bluetooth").performClick()
+        compose.onNodeWithText("Acceso a dispositivos cercanos").assertExists(); compose.onNodeWithText("Solicitar acceso").assertExists()
+        shot("discover-ble-permission")
         state.bleState = BleState.READY
         state.bleSeen(BleDevice("C4:7F:00:11:22:33", "Galaxy Buds", -58, t)); state.bleSeen(BleDevice("5A:10:9E:44:55:66", "", -77, t))
         compose.onNodeWithText("Bluetooth").performClick()
@@ -232,8 +239,13 @@ class ScreenshotsTest {
         tab("Escanear")
         compose.onNodeWithText("Permitir").assertExists()
         state.canScan = true
-        compose.onNodeWithText("Cambia tu router al canal 1: hay menos redes que estorben.").assertExists()
+        compose.onNodeWithText("Todos (5)").assertExists(); compose.onNodeWithText("CONECTADA").assertExists()
+        compose.onNodeWithText("11:00:00:00:00:01").assertExists()
         shot("nearby")
+        compose.onNodeWithText("Salud del canal").performClick()
+        compose.onNodeWithText("Cambia tu router al canal 1: hay menos redes que estorben.").assertExists()
+        compose.onNodeWithText("Tu canal").assertExists(); compose.onAllNodesWithText("Recomendado").onFirst().assertExists()
+        shot("channel-health")
         state.page = Page.SETTINGS
         compose.onNodeWithText("Ahorro de datos").assertExists()
         shot("settings")
@@ -242,20 +254,31 @@ class ScreenshotsTest {
     /** The spectrum (5 GHz with your 80 MHz network, 2.4 GHz, empty 6 GHz) and the speed factors, on a tall phone to see them whole. */
     @Config(qualifiers = "es-w411dp-h1400dp-xhdpi")
     @Test fun spectrumAndFactors() {
-        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { Nets.officeStatus }, { Nets.crowd }, cells = { Nets.sims })
+        val crowd = Nets.crowd.mapIndexed { i, ap -> if (i == 0) ap.copy(info = ApInfo(5, 2, 7, 31, 20)) else ap }
+        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { Nets.officeStatus }, { crowd }, cells = { Nets.sims })
         state.canName = true; state.canScan = true; state.canPhone = true; state.refresh()
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
         compose.onNodeWithText("Factores de velocidad del Wi‑Fi").assertExists(); compose.onNodeWithText("Justo").assertExists()
         compose.onNodeWithText("SIM 2").assertExists()
         shot("factors")
         tab("Escanear")
-        compose.onNodeWithText("5 GHz (7)").assertExists(); compose.onNodeWithText("Conectada").assertExists()
+        compose.onNodeWithText("5 GHz (7)").assertExists(); compose.onNodeWithText("CONECTADA").assertExists()
         shot("spectrum-5")
         compose.onNodeWithText("2,4 GHz (5)").performClick()
-        compose.onNodeWithText("canal 1 · 40 MHz · -66 dBm").assertExists()
+        compose.onNodeWithText("Canal 1 · 40 MHz · 2,4 GHz").assertExists(); compose.onNodeWithText("-66 dBm").assertExists()
         shot("spectrum-24")
         compose.onNodeWithText("6 GHz (0)").performClick()
         compose.onNodeWithText("No se ven redes en 6 GHz.").assertExists()
         shot("spectrum-6")
+        // The access point's page: everything its beacon says, and «Editar» names it on this phone.
+        state.openAp(crowd[0])
+        compose.onNodeWithText("Wi‑Fi 5 (802.11ac) · 2x2 MIMO").assertExists(); compose.onNodeWithText("867 Mbps").assertExists()
+        compose.onNodeWithText("31 %").assertExists(); compose.onNodeWithText("20 dBm").assertExists(); compose.onNodeWithText("157 · 5785 MHz").assertExists()
+        compose.onNodeWithText("Editar").assertExists()
+        shot("access-point")
+        state.renameAp(crowd[0].bssid, "Router de la oficina")
+        compose.onNodeWithText("Router de la oficina").assertExists()
+        state.openAp(crowd[1])
+        compose.onAllNodesWithText("No lo anuncia").onFirst().assertExists()
     }
 }

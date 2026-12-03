@@ -36,7 +36,8 @@ class McpTest {
         var tests = 0
         override fun status() = now
         override fun history() = history.list()
-        override fun nearby() = Nets.around
+        var around = Nets.around
+        override fun nearby() = around
         override suspend fun speedTest(): Result { if (busy) throw Busy(); tests++; return history.add(Result(0, 1_700_000_000_000, 92.4, 18.1, 11.0, 2.0, now.link, now.networkName(), "UIO")) }
         override fun zone() = ZoneOffset.UTC
         override fun now() = 1_700_000_300_000
@@ -67,9 +68,10 @@ class McpTest {
     private fun names(token: Token) = rpc(token, "tools/list").getJSONArray("tools").let { t -> (0 until t.length()).map { t.getJSONObject(it).getString("name") } }
 
     @Test fun listsTheTools() {
-        assertEquals(listOf("network_status", "network_wifi_nearby", "network_speed_history", "network_speed_result", "network_speed_test",
+        assertEquals(listOf("network_status", "network_wifi_nearby", "network_channel_health", "network_speed_history", "network_speed_result", "network_speed_test",
             "network_signal", "network_latency", "network_latency_test"), names(writer))
-        assertEquals(listOf("network_status", "network_wifi_nearby", "network_speed_history", "network_speed_result", "network_signal", "network_latency"), names(reader))
+        assertEquals(listOf("network_status", "network_wifi_nearby", "network_channel_health", "network_speed_history", "network_speed_result", "network_signal",
+            "network_latency"), names(reader))
         assertEquals("redes", rpc(writer, "initialize").getJSONObject("serverInfo").getString("name"))
     }
 
@@ -86,6 +88,11 @@ class McpTest {
         assertEquals(1, n.getJSONObject("advice").getInt("best_channel")); assertTrue(n.getJSONObject("advice").getBoolean("worth_changing"))
         assertEquals(20, n.getJSONArray("networks").getJSONObject(0).getInt("width_mhz"))
         assertFalse(n.getJSONArray("networks").getJSONObject(0).has("bssid"))                 // neighbours' hardware addresses never go out
+        val h = ok("network_channel_health")
+        assertEquals("2.4", h.getString("band")); assertEquals(13, h.getJSONArray("channels").length())
+        val six = h.getJSONArray("channels").getJSONObject(5)
+        assertEquals(6, six.getInt("channel")); assertTrue(six.getBoolean("yours")); assertTrue(h.getJSONArray("channels").getJSONObject(0).getBoolean("advised"))
+        assertEquals(1, ok("network_channel_health", JSONObject().put("band", "5")).getJSONArray("channels").getJSONObject(0).getInt("networks"))
         val t = ok("network_speed_test").getJSONObject("test")
         assertEquals(92.4, t.getDouble("download_mbps"), 0.0); assertEquals("Casa", t.getString("network"))
         assertTrue(t.getJSONArray("good_for").toString().contains("video_4k"))
@@ -95,6 +102,8 @@ class McpTest {
 
     @Test fun badArgumentsAreRefused() {
         assertEquals("BAD_ARGUMENT", code("network_wifi_nearby", JSONObject().put("limit", 0)))
+        assertEquals("BAD_ARGUMENT", code("network_channel_health", JSONObject().put("band", "7")))
+        assertEquals("BAD_ARGUMENT", code("network_channel_health", JSONObject().put("band", 5)))
         assertEquals("BAD_ARGUMENT", code("network_speed_history", JSONObject().put("limit", "5")))
         assertEquals("BAD_ARGUMENT", code("network_speed_result", JSONObject().put("id", "1")))
         assertEquals("BAD_ARGUMENT", code("network_speed_test", JSONObject().put("allow_mobile", "yes")))
@@ -105,6 +114,9 @@ class McpTest {
     @Test fun notFoundMobileBusyAndReadOnly() {
         assertEquals("NOT_FOUND", code("network_speed_result", JSONObject().put("id", 99)))
         assertEquals("UNKNOWN_TOOL", code("network_ping_host"))
+        data.around = emptyList()
+        assertEquals("NOT_FOUND", code("network_channel_health"))
+        data.around = Nets.around
         assertEquals("READ_ONLY", code("network_speed_test", JSONObject(), reader))
         data.now = Nets.mobile
         assertEquals("ON_MOBILE_DATA", code("network_speed_test"))
