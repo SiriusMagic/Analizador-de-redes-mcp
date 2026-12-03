@@ -34,7 +34,7 @@ import com.zirakusa.redes.ui.theme.ThemeMode
 import androidx.compose.runtime.mutableDoubleStateOf
 
 /** The four tabs at the bottom. */
-enum class Tab { NETWORK, SPEED, SIGNAL, NEARBY }
+enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER, NETWORK }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
 enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY }
@@ -76,7 +76,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var query by mutableStateOf("")
     val found get() = HistoryView.search(results, query)
 
-    var tab by mutableStateOf(Tab.NETWORK)
+    var tab by mutableStateOf(Tab.SPEED)
     var page by mutableStateOf(Page.MAIN)
     var status by mutableStateOf(Status.NONE); private set
     var nearby by mutableStateOf(emptyList<AccessPoint>()); private set
@@ -96,7 +96,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var canPhone by mutableStateOf(false)
 
     var saver by mutableStateOf(settings.saver); private set
-    var themeMode by mutableStateOf(settings.theme?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.BLACK); private set
+    var themeMode by mutableStateOf(settings.theme?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.LIGHT); private set
     var accent by mutableStateOf(settings.accent?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.VERDE); private set
 
     val advice get() = status.wifi?.let { Channels.advice(it.asAccessPoint(), nearby) }

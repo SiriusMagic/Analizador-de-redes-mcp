@@ -59,7 +59,7 @@ private val NetColors = listOf(Color(0xFFF48FB1), Color(0xFF9FA8FF), Color(0xFFF
  * real channel and as tall as its signal), your network and every network on that band.
  */
 @Composable fun NearbyScreen(state: RedesState, actions: AppActions) =
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 110.dp),
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tab_nearby), Modifier.weight(1f).padding(start = 4.dp), fontSize = 26.sp)

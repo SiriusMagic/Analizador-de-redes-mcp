@@ -1,0 +1,276 @@
+package com.zirakusa.redes.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.zirakusa.redes.R
+import com.zirakusa.redes.data.Band
+import com.zirakusa.redes.data.LatencyStats
+import com.zirakusa.redes.data.Link
+import com.zirakusa.redes.data.Ping
+import com.zirakusa.redes.data.Sim
+import com.zirakusa.redes.data.Verdict
+import com.zirakusa.redes.data.WifiFactors
+import com.zirakusa.redes.ui.AppActions
+import com.zirakusa.redes.ui.Page
+import com.zirakusa.redes.ui.RedesState
+import com.zirakusa.redes.ui.Tab
+import com.zirakusa.redes.ui.theme.RedesColors
+
+/** The colours of «Velocidad»: the blue of the test, and warning, error and fine for the factors. */
+object Look {
+    val Blue = Color(0xFF1976D2)
+    val Warn = Color(0xFFFF9800)
+    val Bad = Color(0xFFE53935)
+    val Good = Color(0xFF4CAF50)
+    val Rounded = RoundedCornerShape(12.dp)
+}
+
+/** The top of «Velocidad»: the profile circle (Ajustes) on the left, the app's name with the Wi‑Fi in the middle. */
+@Composable fun SpeedTopBar(state: RedesState) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(RedesColors.Chip).clickable(onClickLabel = stringResource(R.string.settings)) { state.page = Page.SETTINGS },
+        contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Person, stringResource(R.string.profile), Modifier.size(26.dp), tint = RedesColors.Muted)
+    }
+    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        val online = state.status.online
+        Icon(if (state.status.link == Link.NONE) Icons.Outlined.WifiOff else Icons.Outlined.Wifi, null, Modifier.size(26.dp),
+            tint = if (online) Look.Good else RedesColors.Muted)
+        Text(stringResource(R.string.app_name), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold, color = RedesColors.Text)
+    }
+    Box(Modifier.size(40.dp))
+}
+
+/** «Iniciar prueba de velocidad»: wide, blue, 12 dp corners. */
+@Composable fun StartButton(text: String, enabled: Boolean, onClick: () -> Unit) =
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled, shape = Look.Rounded,
+        colors = ButtonDefaults.buttonColors(containerColor = Look.Blue, contentColor = Color.White,
+            disabledContainerColor = Look.Blue.copy(alpha = 0.4f), disabledContentColor = Color.White)) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+
+/** The server: Cloudflare picks the nearest one by itself; after a test, the place it was. */
+@Composable fun ServerPicker(server: String) = Row(Modifier.fillMaxWidth().clip(Look.Rounded).background(RedesColors.Chip).padding(vertical = 14.dp, horizontal = 16.dp),
+    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Icon(Icons.Outlined.GpsFixed, null, Modifier.size(24.dp), tint = Look.Blue)
+    Text(if (server.isBlank()) stringResource(R.string.server_auto) else stringResource(R.string.server_auto_at, server), Modifier.padding(start = 12.dp),
+        style = MaterialTheme.typography.bodyMedium, color = RedesColors.Text)
+}
+
+/** A section's title with what goes on its right (the verdict, an arrow…). */
+@Composable fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) =
+    Row(modifier.fillMaxWidth().padding(top = 16.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RedesColors.Text)
+        trailing()
+    }
+
+/** «Banda Wi‑Fi 2.4 GHz»: a label and its value; [tone] paints the value when it matters. */
+data class FactorValue(val label: String, val value: String, val tone: Color? = null)
+
+/** One factor: its title, «1 ⚠» or ✓, and its values in a row. A tap shows what to do when something is off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun FactorCard(title: String, values: List<FactorValue>, warnings: Int, hint: String) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(Look.Rounded).border(1.dp, RedesColors.Chip, Look.Rounded).background(RedesColors.Card)
+        .clickable(enabled = warnings > 0) { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = RedesColors.Text)
+            StatusMark(warnings)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            values.forEach { v ->
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = RedesColors.Text.copy(alpha = 0.8f))) { append(v.label) }
+                    append(" ")
+                    withStyle(SpanStyle(color = v.tone ?: RedesColors.Muted)) { append(v.value) }
+                }, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (open && hint.isNotBlank()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = Look.Warn)
+    }
+}
+
+/** «1 ⚠» when something is off, ✓ when all is fine. */
+@Composable fun StatusMark(warnings: Int) {
+    if (warnings > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$warnings", style = MaterialTheme.typography.bodyLarge, color = RedesColors.Text)
+        Icon(Icons.Outlined.WarningAmber, stringResource(R.string.check_warn), Modifier.padding(start = 4.dp).size(26.dp), tint = Look.Warn)
+    } else Icon(Icons.Outlined.CheckCircle, stringResource(R.string.check_ok), Modifier.size(26.dp), tint = Look.Good)
+}
+
+/** A signal's colour: fine in green, weak in orange. */
+private fun signalTone(weak: Boolean) = if (weak) Look.Warn else Look.Good
+
+/** «Factores de velocidad del Wi‑Fi»: the verdict with (i), then spectrum, radio and channel. */
+@Composable fun WifiFactorsSection(f: WifiFactors) {
+    var info by rememberSaveable { mutableStateOf(false) }
+    SectionTitle(stringResource(R.string.wifi_factors)) {
+        Text(stringResource(when (f.verdict) { Verdict.GOOD -> R.string.verdict_good; Verdict.FAIR -> R.string.verdict_fair; Verdict.BAD -> R.string.verdict_bad }),
+            style = MaterialTheme.typography.titleMedium, color = when (f.verdict) { Verdict.GOOD -> Look.Good; Verdict.FAIR -> Look.Warn; Verdict.BAD -> Look.Bad })
+        IconButton({ info = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.Info, stringResource(R.string.factors_info), tint = Look.Blue) }
+    }
+    FactorCard(stringResource(R.string.spectrum), listOf(
+        FactorValue(stringResource(R.string.l_band), f.band?.label ?: "—", if (f.band == null || f.band == Band.B24) Look.Warn else null),
+        FactorValue(stringResource(R.string.l_width), if (f.widthMhz > 0) "${f.widthMhz} MHz" else "—", if (f.widthMhz == 20) Look.Warn else null),
+    ), if (f.spectrumOk) 0 else 1, stringResource(R.string.f_spectrum_warn))
+    FactorCard(stringResource(R.string.f_radio), listOfNotNull(
+        FactorValue(stringResource(R.string.standard), if (f.generation > 0) "Wi‑Fi ${f.generation}" else "—", if (f.oldStandard) Look.Bad else null),
+        FactorValue(stringResource(R.string.l_signal), "${f.dbm} dBm", signalTone(f.weakSignal)),
+        if (f.maxRxMbps > 0) FactorValue(stringResource(R.string.l_max), "↓ ${f.maxRxMbps} · ↑ ${f.maxTxMbps} Mbps") else null,
+    ), listOf(f.weakSignal, f.oldStandard).count { it },
+        listOfNotNull(if (f.weakSignal) stringResource(R.string.f_radio_weak) else null, if (f.oldStandard) stringResource(R.string.f_radio_old) else null).joinToString(" "))
+    FactorCard(stringResource(R.string.f_channel), listOf(
+        FactorValue(stringResource(R.string.l_channel), "${f.channel}"),
+        FactorValue(stringResource(R.string.l_load), "${f.load} %", if (f.channelOk) null else Look.Warn),
+    ), if (f.channelOk) 0 else 1, stringResource(R.string.f_channel_warn))
+    if (info) AlertDialog({ info = false }, confirmButton = { TextButton({ info = false }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.factors_info)) },
+        text = { Text(stringResource(R.string.factors_info_text)) })
+}
+
+/** «Factores de velocidad celular»: one card per active SIM, or why there is none. */
+@Composable fun CellFactorsSection(state: RedesState, actions: AppActions) {
+    SectionTitle(stringResource(R.string.cell_factors))
+    when {
+        !state.canPhone -> Column(Modifier.fillMaxWidth().clip(Look.Rounded).border(1.dp, RedesColors.Chip, Look.Rounded).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(if (state.phoneAsked) R.string.phone_denied else R.string.phone_why), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
+            if (state.phoneAsked) MainButton(stringResource(R.string.open_app_settings), onClick = actions.appSettings)
+            else MainButton(stringResource(R.string.allow_phone), onClick = actions.allowPhone)
+        }
+        state.sims.isEmpty() -> Text(stringResource(R.string.no_sim), Modifier.padding(start = 4.dp), color = RedesColors.Muted)
+        else -> state.sims.forEach { SimCard(it) }
+    }
+}
+
+@Composable private fun SimCard(sim: Sim) = FactorCard(stringResource(R.string.sim_n, sim.slot), listOf(
+    FactorValue(stringResource(R.string.l_carrier), sim.carrier.ifBlank { "—" }),
+    FactorValue(stringResource(R.string.standard), sim.tech.label, if (sim.tech.old) Look.Bad else null),
+    FactorValue(stringResource(R.string.l_signal), sim.dbm?.let { "$it dBm" } ?: "—", sim.dbm?.let { signalTone(sim.weak) }),
+), sim.warnings, listOfNotNull(if (sim.weak) stringResource(R.string.sim_weak) else null, if (sim.tech.old) stringResource(R.string.sim_old) else null).joinToString(" "))
+
+/** «Latencia de red ›»: the router («Portal») and the Internet (Cloudflare), the last few measures; the arrow opens Señal. */
+@Composable fun LatencySection(state: RedesState) {
+    SectionTitle(stringResource(R.string.latency_title), Modifier.clickable(onClickLabel = stringResource(R.string.tab_signal)) { state.tab = Tab.SIGNAL }) {
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(28.dp), tint = RedesColors.Muted)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.status.gateway.isNotBlank()) LatencyItem(Icons.Outlined.Router, stringResource(R.string.latency_portal), recent(state.gatewayPings))
+        LatencyItem(Icons.Outlined.Cloud, stringResource(R.string.latency_cloudflare), recent(state.internetPings))
+    }
+}
+
+/** The average of the last few answers, or null before any. */
+private fun recent(pings: List<Ping>) = LatencyStats.of(pings.takeLast(5)).average
+
+/** A service's latency: its icon in a rounded square, its name and the milliseconds (green when quick). */
+@Composable fun LatencyItem(icon: ImageVector, name: String, ms: Double?) = Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(60.dp).clip(RoundedCornerShape(14.dp)).background(RedesColors.Chip), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(30.dp), tint = RedesColors.Text)
+    }
+    Text(name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(ms?.let { "${Math.round(it)} ms" } ?: "…", style = MaterialTheme.typography.bodyMedium,
+        color = when { ms == null -> RedesColors.Muted; ms < 100 -> Look.Good; ms < 200 -> Look.Warn; else -> Look.Bad })
+}
+
+/**
+ * The connection in one line: your provider (its network number and public address, only if Cloudflare said them in the
+ * last test) and whether Internet answers → the access point (or the mobile network) → this phone with its address.
+ */
+@Composable fun PathDiagram(state: RedesState) {
+    val s = state.status
+    val o = state.origin
+    val cell = s.link == Link.CELLULAR
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+        PathNode(Icons.Outlined.Public, o?.asn?.takeIf { it.isNotBlank() } ?: stringResource(R.string.path_internet), o?.ip.orEmpty(),
+            stringResource(if (s.online) R.string.path_available else R.string.no_internet), if (s.online) Look.Good else Look.Bad)
+        Connector(solid = s.online, chevron = true)
+        PathNode(if (cell) Icons.Outlined.CellTower else Icons.Outlined.Router, stringResource(if (cell) R.string.path_cell else R.string.path_ap),
+            if (cell) s.networkName() else s.wifi?.ssid.orEmpty())
+        Connector(solid = s.link != Link.WIFI, chevron = false)
+        PathNode(Icons.Outlined.Smartphone, state.model.ifBlank { stringResource(R.string.this_phone) }, s.addresses.firstOrNull().orEmpty())
+    }
+}
+
+@Composable private fun RowScope.PathNode(icon: ImageVector, title: String, detail: String, status: String? = null, tone: Color = Look.Good) =
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(RedesColors.Chip), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(36.dp), tint = RedesColors.Text)
+        }
+        Text(title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = RedesColors.Text, textAlign = TextAlign.Center,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted, textAlign = TextAlign.Center)
+        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium, color = tone)
+    }
+
+/** The line between two nodes, at the height of their icons: green and solid, or dashed (Wi‑Fi, or no Internet). */
+@Composable private fun Connector(solid: Boolean, chevron: Boolean) = Box(Modifier.width(36.dp).height(64.dp), contentAlignment = Alignment.Center) {
+    val green = Look.Good
+    Canvas(Modifier.fillMaxWidth().height(2.dp)) {
+        drawLine(green, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height,
+            pathEffect = if (solid) null else PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+    }
+    if (chevron) Box(Modifier.size(24.dp).clip(CircleShape).background(RedesColors.Card).border(1.5.dp, green, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = green)
+    }
+}

@@ -56,7 +56,7 @@ val InternetColor = Color(0xFF9FA8FF)
  * latency to the router and to Internet with loss, and the access point changes of your own network.
  */
 @Composable fun SignalScreen(state: RedesState, actions: AppActions, zone: ZoneId = ZoneId.systemDefault(), now: Long = state.now()) =
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 110.dp),
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.tab_signal), Modifier.fillMaxWidth().padding(top = 20.dp, start = 4.dp), fontSize = 26.sp)
         val w = state.status.wifi

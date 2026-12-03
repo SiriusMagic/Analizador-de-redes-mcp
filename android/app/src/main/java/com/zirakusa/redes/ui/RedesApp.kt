@@ -1,34 +1,36 @@
 package com.zirakusa.redes.ui
 
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.WifiFind
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.zirakusa.redes.R
 import com.zirakusa.redes.ui.screens.DiscoverScreen
 import com.zirakusa.redes.ui.screens.HistoryScreen
+import com.zirakusa.redes.ui.screens.Look
 import com.zirakusa.redes.ui.screens.NearbyScreen
 import com.zirakusa.redes.ui.screens.NetworkScreen
 import com.zirakusa.redes.ui.screens.SettingsScreen
@@ -52,7 +54,7 @@ class AppActions(
     val bleStop: () -> Unit = {},
 )
 
-/** The whole app: the chosen tab with the bar at the bottom, or a page over it. */
+/** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir · Red), or a page over it. */
 @Composable fun RedesApp(state: RedesState, actions: AppActions = AppActions()) {
     when (state.page) {
         Page.SETTINGS -> return SettingsScreen(state, actions.openArka)
@@ -60,26 +62,29 @@ class AppActions(
         Page.HISTORY -> return HistoryScreen(state)
         Page.MAIN -> Unit
     }
-    Box(Modifier.fillMaxSize().background(RedesColors.Background)) {
-        when (state.tab) {
-            Tab.NETWORK -> NetworkScreen(state, actions)
-            Tab.SPEED -> SpeedScreen(state)
-            Tab.SIGNAL -> SignalScreen(state, actions)
-            Tab.NEARBY -> NearbyScreen(state, actions)
+    Column(Modifier.fillMaxSize().background(RedesColors.Background)) {
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+            when (state.tab) {
+                Tab.SPEED -> SpeedScreen(state, actions)
+                Tab.SIGNAL -> SignalScreen(state, actions)
+                Tab.NEARBY -> NearbyScreen(state, actions)
+                Tab.DISCOVER -> DiscoverScreen(state, actions, onBack = null)
+                Tab.NETWORK -> NetworkScreen(state, actions)
+            }
         }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).clip(RoundedCornerShape(32.dp))
-            .background(RedesColors.Card.copy(alpha = 0.96f)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TabItem(Icons.Outlined.NetworkCheck, R.string.tab_network, state.tab == Tab.NETWORK) { state.tab = Tab.NETWORK }
-            TabItem(Icons.Outlined.Speed, R.string.tab_speed, state.tab == Tab.SPEED) { state.tab = Tab.SPEED }
-            TabItem(Icons.Outlined.MonitorHeart, R.string.tab_signal, state.tab == Tab.SIGNAL) { state.tab = Tab.SIGNAL }
-            TabItem(Icons.Outlined.WifiFind, R.string.tab_nearby, state.tab == Tab.NEARBY) { state.tab = Tab.NEARBY }
+        HorizontalDivider(color = RedesColors.Chip)
+        NavigationBar(containerColor = RedesColors.Card, tonalElevation = 0.dp) {
+            TabItem(state, Tab.SPEED, Icons.Outlined.Speed, R.string.tab_speed)
+            TabItem(state, Tab.SIGNAL, Icons.Outlined.SignalCellularAlt, R.string.tab_signal)
+            TabItem(state, Tab.NEARBY, Icons.Outlined.Radar, R.string.tab_scan)
+            TabItem(state, Tab.DISCOVER, Icons.Outlined.TravelExplore, R.string.discover)
+            TabItem(state, Tab.NETWORK, Icons.Outlined.NetworkCheck, R.string.tab_network)
         }
     }
 }
 
-@Composable private fun TabItem(icon: ImageVector, label: Int, on: Boolean, onClick: () -> Unit) =
-    Row(Modifier.clip(CircleShape).background(if (on) RedesColors.Accent else Color.Transparent).clickable(onClick = onClick)
-        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, if (on) null else stringResource(label), tint = if (on) RedesColors.OnAccent else RedesColors.Text)
-        if (on) Text(stringResource(label), Modifier.padding(start = 8.dp), color = RedesColors.OnAccent, fontSize = 15.sp)
-    }
+@Composable private fun RowScope.TabItem(state: RedesState, tab: Tab, icon: ImageVector, label: Int) =
+    NavigationBarItem(state.tab == tab, { state.tab = tab }, { Icon(icon, null) },
+        label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = NavigationBarItemDefaults.colors(selectedIconColor = Look.Blue, selectedTextColor = Look.Blue, indicatorColor = Look.Blue.copy(alpha = 0.12f),
+            unselectedIconColor = RedesColors.Muted, unselectedTextColor = RedesColors.Muted))

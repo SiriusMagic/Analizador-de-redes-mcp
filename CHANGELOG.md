@@ -1,3 +1,14 @@
+# Sin publicar
+
+- **Velocidad, nueva pantalla de inicio** (se abre en ella): perfil (abre Ajustes) y «Redes» con el Wi‑Fi en verde;
+  el camino de la conexión (tu proveedor y si Internet responde → punto de acceso → este teléfono con su IP); pestañas
+  «Prueba de velocidad» y «Todos los resultados»; el botón azul «Iniciar prueba de velocidad» y «Detección automática
+  de servidor» (Cloudflare elige el más cercano). Debajo, en tarjetas: **Factores de velocidad del Wi‑Fi** (veredicto
+  con (i), Espectro, Potencial de radio y Salud del canal), **Factores de velocidad celular** (una por SIM) y **Latencia
+  de red** (Portal y Cloudflare; la flecha abre Señal). Cada tarjeta dice «1 ⚠» o ✓; tocarla muestra qué hacer.
+- **Barra inferior nueva** con cinco pestañas: Velocidad, Señal, Escanear (las Wi‑Fi cercanas), Descubrir y Red.
+- **Tema claro de fábrica**, con fondo blanco y tarjetas con borde fino (los demás temas siguen en Ajustes).
+
 # Redes 0.5.0
 
 - **Ajustes de Stone, compartidos por toda la familia** (módulo `familia`, el mismo código en todas las apps): Ajustes
