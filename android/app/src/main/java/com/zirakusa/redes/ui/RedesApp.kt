@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zirakusa.redes.R
+import com.zirakusa.redes.ui.screens.AccessPointScreen
 import com.zirakusa.redes.ui.screens.DiscoverScreen
 import com.zirakusa.redes.ui.screens.HistoryScreen
 import com.zirakusa.redes.ui.screens.Look
@@ -67,6 +68,7 @@ class AppActions(
         Page.DISCOVER -> return DiscoverScreen(state, actions)
         Page.HISTORY -> return HistoryScreen(state)
         Page.SURVEY -> return SurveyScreen(state, actions)
+        Page.ACCESS_POINT -> return AccessPointScreen(state)
         Page.MAIN -> Unit
     }
     Column(Modifier.fillMaxSize().background(RedesColors.Background)) {

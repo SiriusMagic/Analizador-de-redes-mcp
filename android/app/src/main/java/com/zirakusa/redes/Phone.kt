@@ -14,6 +14,8 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.zirakusa.redes.data.AccessPoint
+import com.zirakusa.redes.data.ApInfo
+import com.zirakusa.redes.data.Ie
 import com.zirakusa.redes.data.CellTech
 import com.zirakusa.redes.data.Link
 import com.zirakusa.redes.data.Security
@@ -119,9 +121,14 @@ class Phone(context: Context) {
         wm?.scanResults.orEmpty().map { r: ScanResult ->
             @Suppress("DEPRECATION") val name = if (Build.VERSION.SDK_INT >= 33) r.wifiSsid?.toString()?.removeSurrounding("\"").orEmpty() else r.SSID.orEmpty()
             AccessPoint(name.takeIf { it != UNKNOWN }.orEmpty(), r.BSSID.orEmpty(), r.frequency, r.level, Security.of(r.capabilities.orEmpty()),
-                Spectrum.widthMhz(r.channelWidth), r.centerFreq0)
+                Spectrum.widthMhz(r.channelWidth), r.centerFreq0, info(r))
         }.sortedByDescending { it.dbm }
     }.getOrDefault(emptyList())
+
+    /** Generation, MIMO, clients, channel use and power from the beacon (Android 11+; before, nothing). */
+    private fun info(r: ScanResult): ApInfo = if (Build.VERSION.SDK_INT < 30) ApInfo() else runCatching {
+        ApInfo.parse(r.informationElements.map { Ie(it.id, it.idExt, ByteArray(it.bytes.remaining()).also { b -> it.bytes.duplicate().get(b) }) }, r.wifiStandard)
+    }.getOrDefault(ApInfo())
 
     private companion object { const val UNKNOWN = "<unknown ssid>" } // WifiManager.UNKNOWN_SSID, only named from Android 11
 }

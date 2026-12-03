@@ -1,5 +1,7 @@
 package com.zirakusa.redes.mcp
 
+import com.zirakusa.redes.data.ChannelHealthList
+import com.zirakusa.redes.data.Band
 import com.zirakusa.redes.data.AccessPoint
 import com.zirakusa.redes.data.Channels
 import com.zirakusa.redes.data.LatencyStats
@@ -56,6 +58,9 @@ object NetTools {
             "spectrum, radio, channel).", false, schema(emptyList())),
         Tool("network_wifi_nearby", "Wi‑Fi networks seen nearby (name, signal, band, channel, channel width, security) and, for the phone's Wi‑Fi, " +
             "a calmer channel to set on the router.", false, schema(emptyList(), "limit" to prop("integer", "1–50, default 20."))),
+        Tool("network_channel_health", "«Salud del canal»: every usual Wi‑Fi channel of a band with how many networks use it, how busy it is " +
+            "(load 0–100) and its grade (excellent/good/fair/poor), marking the phone's channel and the advised one.", false,
+            schema(emptyList(), "band" to prop("string", "«2.4», «5» or «6»; default the band of the phone's Wi‑Fi, else 2.4."))),
         Tool("network_speed_history", "The speed tests made, newest first: download and upload in Mbps, ping and jitter in ms, " +
             "and what the connection is good for.", false, schema(emptyList(), "limit" to prop("integer", "1–50, default 10."))),
         Tool("network_speed_result", "One speed test by its id (from network_speed_history).", false,
@@ -81,6 +86,7 @@ object NetTools {
         return when (name) {
             "network_status" -> status(data.status(), data.nearby())
             "network_wifi_nearby" -> nearby(data, limit(args, 20, 50))
+            "network_channel_health" -> health(args, data)
             "network_speed_history" -> limit(args, 10, 50).let { n ->
                 val all = data.history()
                 JSONObject().put("total", all.size).put("tests", JSONArray(all.take(n).map { result(it, data.zone()) }))
@@ -138,6 +144,18 @@ object NetTools {
                 .put("best_load", a.bestLoad).put("worth_changing", a.worthChanging))
         }
         return o
+    }
+
+    private fun health(args: JSONObject, data: NetData): JSONObject {
+        val own = data.status().wifi?.let { w -> data.nearby().firstOrNull { it.bssid.equals(w.bssid, true) } ?: w.asAccessPoint() }
+        val band = if (args.has("band")) (args.opt("band") as? String)?.let { k -> Band.entries.firstOrNull { it.key == k } }
+            ?: throw ToolFailure("BAD_ARGUMENT", "«band» is «2.4», «5» or «6».") else own?.band ?: Band.B24
+        val aps = data.nearby()
+        if (aps.isEmpty()) throw ToolFailure("NOT_FOUND", "No Wi‑Fi list yet: the user has to allow «Wi‑Fi cercanas» in Redes (Android asks for it).")
+        return JSONObject().put("band", band.key).put("channels", JSONArray(ChannelHealthList.of(aps, band, own).map { h ->
+            JSONObject().put("channel", h.channel).put("networks", h.networks).put("load", h.load).put("grade", h.grade.key)
+                .put("yours", h.yours).put("advised", h.advised)
+        }))
     }
 
     private suspend fun test(args: JSONObject, data: NetData): JSONObject {

@@ -19,7 +19,7 @@ velocidad** por MCP.
   y su señal, la tuya resaltada; tu red, la lista de la banda con canal y ancho, señal y seguridad; y **a qué canal cambiar
   tu router** para que haya menos interferencia.
 - **Ajustes:** ahorro de datos, borrar pruebas, **Modo MCP**, Temas, privacidad y versión.
-- **Modo MCP:** `network_status`, `network_wifi_nearby`, `network_speed_history`, `network_speed_result` y, con token de
+- **Modo MCP:** `network_status`, `network_wifi_nearby`, `network_channel_health`, `network_speed_history`, `network_speed_result` y, con token de
   lectura y escritura, `network_speed_test` (con datos móviles solo si la IA pasa `allow_mobile`, después de preguntarte).
   Tokens `red_…`; módulo `network_` para Gateway Hub. Las direcciones físicas (BSSID) de las redes vecinas no salen.
 - **Resumen para Inicio:** «Tu conexión» (la red y la señal, y la última prueba de la semana) en la pantalla «Hoy».

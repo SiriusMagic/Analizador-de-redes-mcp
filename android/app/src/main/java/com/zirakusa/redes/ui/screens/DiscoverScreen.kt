@@ -2,6 +2,7 @@ package com.zirakusa.redes.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,11 +14,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zirakusa.redes.BleState
@@ -68,19 +76,36 @@ import com.zirakusa.redes.ui.theme.RedesColors
     LaunchedEffect(can) { if (can && state.devices.isEmpty()) state.discover() }
     Header(state.devices.size, if (state.devices.isNotEmpty()) state::sortDevices else null, if (can && !state.looking) state::discover else null)
     if (!can) return Group { Text(stringResource(R.string.discover_no_lan), Modifier.padding(20.dp), color = RedesColors.Muted) }
-    Text(if (state.looking) stringResource(R.string.discover_looking, state.looked, Lan.hosts(state.status.addresses.firstOrNull { Lan.parts(it) != null }.orEmpty()).size)
-        else stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp), color = RedesColors.Muted, fontSize = 14.sp)
+    if (!state.looking) Text(stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp),
+        color = RedesColors.Muted, fontSize = 14.sp)
     if (state.devices.isNotEmpty()) Group { state.devices.forEachIndexed { i, d -> if (i > 0) Divider(); DeviceRow(d, state.model) } }
+    if (state.looking) {
+        val total = Lan.hosts(state.status.addresses.firstOrNull { Lan.parts(it) != null }.orEmpty()).size
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = Look.Blue, strokeWidth = 2.dp)
+            Text(stringResource(R.string.discover_looking, state.looked, total), Modifier.padding(start = 12.dp), color = RedesColors.Muted, fontSize = 14.sp)
+        }
+        LinearProgressIndicator({ if (total == 0) 0f else state.looked / total.toFloat() }, Modifier.fillMaxWidth().padding(horizontal = 4.dp), color = Look.Blue, trackColor = RedesColors.Chip)
+    }
     Text(stringResource(R.string.discover_lan_note), Modifier.padding(horizontal = 4.dp), color = RedesColors.Muted, fontSize = 13.sp)
 }
 
-@Composable private fun DeviceRow(d: Device, model: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+/** Icon, name (the router, this phone's model, or what the local DNS calls it), «Portal» / «Yo» badge, and the address. */
+@Composable private fun DeviceRow(d: Device, model: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(when (d.role) { Role.GATEWAY -> Icons.Outlined.Router; Role.ME -> Icons.Outlined.Smartphone; Role.OTHER -> Icons.Outlined.Devices }, null,
-        Modifier.size(28.dp), tint = if (d.role == Role.OTHER) RedesColors.Muted else RedesColors.AccentText)
+        Modifier.size(28.dp), tint = if (d.role == Role.OTHER) RedesColors.Muted else Look.Blue)
     Column(Modifier.weight(1f).padding(start = 14.dp)) {
-        Text(d.ip, fontSize = 17.sp)
-        Text(when (d.role) { Role.GATEWAY -> stringResource(R.string.role_gateway); Role.ME -> stringResource(R.string.role_me, model.ifBlank { stringResource(R.string.this_phone) })
-            Role.OTHER -> d.name.ifBlank { stringResource(R.string.role_other) } }, color = RedesColors.Muted, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(when (d.role) { Role.GATEWAY -> d.name.ifBlank { stringResource(R.string.router) }; Role.ME -> model.ifBlank { stringResource(R.string.this_phone) }
+                Role.OTHER -> d.name.ifBlank { stringResource(R.string.role_other) } }, Modifier.weight(1f, fill = false), fontSize = 16.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, color = RedesColors.Text)
+            when (d.role) {
+                Role.GATEWAY -> Badge(stringResource(R.string.role_gateway), Look.Blue)
+                Role.ME -> Badge(stringResource(R.string.badge_me), Look.Good)
+                Role.OTHER -> Unit
+            }
+        }
+        Text(d.ip, color = RedesColors.Muted, fontSize = 14.sp)
     }
 }
 
@@ -94,10 +119,14 @@ import com.zirakusa.redes.ui.theme.RedesColors
     when (ble) {
         BleState.UNSUPPORTED -> Group { Text(stringResource(R.string.ble_unsupported), Modifier.padding(20.dp), color = RedesColors.Muted) }
         BleState.OFF -> Group { Text(stringResource(R.string.ble_off), Modifier.padding(20.dp), color = RedesColors.Muted) }
-        BleState.NO_PERMISSION -> Group {
-            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(stringResource(R.string.ble_permission), color = RedesColors.Muted)
-                MainButton(stringResource(R.string.allow), onClick = actions.allowBle)
+        BleState.NO_PERMISSION -> Card {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(72.dp).clip(CircleShape).background(Look.Blue.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.BluetoothSearching, null, Modifier.size(36.dp), tint = Look.Blue)
+                }
+                Text(stringResource(R.string.nearby_access), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = RedesColors.Text, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.ble_permission), color = RedesColors.Muted, textAlign = TextAlign.Center)
+                StartButton(stringResource(R.string.ask_access), enabled = true, onClick = actions.allowBle)
             }
         }
         BleState.READY -> if (state.ble.isEmpty()) Group { Text(stringResource(R.string.ble_looking), Modifier.padding(20.dp), color = RedesColors.Muted) }

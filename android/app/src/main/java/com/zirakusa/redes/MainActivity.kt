@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                 val light = RedesColors.isLight
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
                 BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
-                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY -> state.page = Page.MAIN
+                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT -> state.page = Page.MAIN
                         Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)

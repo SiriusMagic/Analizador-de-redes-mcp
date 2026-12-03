@@ -72,14 +72,11 @@
     <string name="allow_scan_text">To see the Wi‑Fi networks nearby and their channel, Android asks for the nearby devices (or location) permission. Redes never reads or keeps where you are.</string>
     <string name="allow">Allow</string>
     <string name="your_channel">Your Wi‑Fi uses channel %1$d (%2$s)</string>
-    <string name="load">Crowding: %1$d %%</string>
     <string name="advice_change">Set your router to channel %1$d: fewer networks get in the way.</string>
     <string name="advice_ok">Your channel is fine. The freest one now is %1$d.</string>
-    <string name="networks">Nearby networks: %1$d</string>
     <string name="no_networks">No list yet: tap «Search again».</string>
     <string name="hidden_network">(hidden network)</string>
     <string name="yours">yours</string>
-    <string name="channel">channel</string>
     <string name="saver">Data saver</string>
     <string name="saver_hint">On mobile data the test uses up to 30 MB (otherwise up to 120 MB)</string>
     <string name="clear_history">Clear tests</string>
@@ -148,7 +145,6 @@
     <string name="discover_no_lan">Connect to a Wi‑Fi (or cable) to see the devices on your network.</string>
     <string name="discover_lan_note">Only the addresses of your local network are asked; nothing goes to the internet and the list is not kept. Some devices do not answer.</string>
     <string name="role_gateway">Gateway</string>
-    <string name="role_me">Me (%1$s)</string>
     <string name="role_other">Generic</string>
     <string name="ble_permission">To see Bluetooth devices nearby, Android asks for the nearby devices permission (or location on older phones). Redes never uses it to know where you are and does not keep the list.</string>
     <string name="ble_off">Bluetooth is off. Turn it on to see the devices nearby.</string>
@@ -226,4 +222,41 @@
     <string name="without_camera">Continue without camera</string>
     <string name="no_wifi_short">No Wi‑Fi</string>
     <string name="places_title">Measured places</string>
+    <string name="search">Search</string>
+    <string name="search_networks">Name or MAC</string>
+    <string name="all_n">All (%1$d)</string>
+    <string name="ssid_scan">SSID scan</string>
+    <string name="channel_health">Channel health</string>
+    <string name="connected_badge">CONNECTED</string>
+    <string name="no_match">No network matches the search.</string>
+    <string name="your_channel_badge">Your channel</string>
+    <string name="advised_badge">Advised</string>
+    <string name="grade_poor">Poor</string>
+    <string name="edit">Edit</string>
+    <string name="ap_details">Access point details</string>
+    <string name="ap_note">What the access point itself announces (Android 11 or newer). The distance is rough: walls make it look farther.</string>
+    <string name="ap_rename">Name for this access point</string>
+    <string name="ap_rename_text">Kept only on this phone. Leave it empty to go back to its own name.</string>
+    <string name="not_announced">Not announced</string>
+    <string name="ssid">SSID</string>
+    <string name="mac">MAC (BSSID)</string>
+    <string name="channel_title">Channel</string>
+    <string name="channel_width">Channel width</string>
+    <string name="phy_mode">PHY mode</string>
+    <string name="phy_capacity">PHY speed capacity</string>
+    <string name="tx_power">Transmit power</string>
+    <string name="channel_use">Channel utilization</string>
+    <string name="clients">Clients</string>
+    <string name="distance">Estimated distance</string>
+    <plurals name="networks_found">
+        <item quantity="one">%1$d network</item>
+        <item quantity="other">%1$d networks</item>
+    </plurals>
+    <plurals name="channel_networks">
+        <item quantity="one">%1$d network</item>
+        <item quantity="other">%1$d networks</item>
+    </plurals>
+    <string name="badge_me">Me</string>
+    <string name="nearby_access">Nearby devices access</string>
+    <string name="ask_access">Request access</string>
 </resources>
