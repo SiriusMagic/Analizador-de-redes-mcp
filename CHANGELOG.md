@@ -1,3 +1,10 @@
+# Redes 0.7.1
+
+- **Latencia más rápida, todo en paralelo:** el router, Cloudflare y tus hosts se miden a la vez, y cada respuesta se
+  muestra en cuanto llega (el router ya no espera a Cloudflare). Un destino lento no se vuelve a preguntar mientras
+  espera, y no frena a los demás en el tic de cada segundo. Los dos puertos de cada toque (53 y 80 en el router; 443 y
+  80 en los hosts) también se prueban a la vez.
+
 # Redes 0.7.0
 
 - **Latencia de red, su propia página:** tocar la tarjeta mide al momento y la abre. Cada fila (Portal, Cloudflare y los
