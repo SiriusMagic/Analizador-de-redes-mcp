@@ -36,6 +36,7 @@ import com.zirakusa.redes.ui.screens.NetworkScreen
 import com.zirakusa.redes.ui.screens.SettingsScreen
 import com.zirakusa.redes.ui.screens.SignalScreen
 import com.zirakusa.redes.ui.screens.SpeedScreen
+import com.zirakusa.redes.ui.screens.SurveyScreen
 import com.zirakusa.redes.ui.theme.RedesColors
 
 /** What the screens ask of the phone (the activity gives the real ones; tests leave the defaults). */
@@ -52,6 +53,11 @@ class AppActions(
     val allowBle: () -> Unit = {},
     val bleStart: () -> Unit = {},
     val bleStop: () -> Unit = {},
+    /** «Crear nueva exploración»: the camera permission, the steps and the compass, and sharing its picture. */
+    val allowCamera: () -> Unit = {},
+    val startMotion: (onHeading: (Float) -> Unit, onStep: () -> Unit) -> Unit = { _, _ -> },
+    val stopMotion: () -> Unit = {},
+    val shareSurvey: (com.zirakusa.redes.data.Survey) -> Unit = {},
 )
 
 /** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir · Red), or a page over it. */
@@ -60,6 +66,7 @@ class AppActions(
         Page.SETTINGS -> return SettingsScreen(state, actions.openArka)
         Page.DISCOVER -> return DiscoverScreen(state, actions)
         Page.HISTORY -> return HistoryScreen(state)
+        Page.SURVEY -> return SurveyScreen(state, actions)
         Page.MAIN -> Unit
     }
     Column(Modifier.fillMaxSize().background(RedesColors.Background)) {

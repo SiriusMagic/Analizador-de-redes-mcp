@@ -14,6 +14,14 @@
 - **Nuevo: Plano de planta.** En cada habitación toca «Agregar lugar», ponle nombre y se guarda la señal de ese momento;
   la lista va de mejor a peor señal, con su barra, y avisa dónde conviene acercar el router o poner un repetidor
   (`data/Places.kt`, en el teléfono, fuera de copias, hasta 30 lugares).
+- **Plano de planta con exploraciones:** botón azul «Crear nueva exploración» y la lista de las guardadas, cada una con su
+  nombre, red, fecha y hora, un mapa de calor con la ruta, y los botones **Eliminar** (rojo, pide confirmar) y
+  **Compartir** (azul: una imagen del mapa con la leyenda, a la app que elijas). Los «Lugares medidos» siguen debajo.
+- **Exploración a pantalla completa** (oscura): arriba el título, los pasos y metros, y «Hecho»; la cámara en vivo con un
+  hexágono del color de la señal, el mapa que se va dibujando, la leyenda de dBm, aviso cuando hay poca luz y abajo el
+  punto de acceso con sus dBm al momento. Antes explica para qué es la cámara y deja **seguir sin ella** (solo el mapa).
+  Sin ARCore ni servicios de Google: la ruta sale de los pasos (acelerómetro) y la brújula, sin permisos; la cámara
+  solo se mira, ningún fotograma se guarda ni sale del teléfono. Hasta 20 exploraciones, fuera de copias.
 - **Barra inferior nueva** con cinco pestañas: Velocidad, Señal, Escanear (las Wi‑Fi cercanas), Descubrir y Red.
 - **Tema claro de fábrica**, con fondo blanco y tarjetas con borde fino (los demás temas siguen en Ajustes).
 

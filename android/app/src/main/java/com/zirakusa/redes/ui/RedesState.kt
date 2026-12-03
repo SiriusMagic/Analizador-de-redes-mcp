@@ -19,6 +19,10 @@ import com.zirakusa.redes.data.Sample
 import com.zirakusa.redes.data.SimSample
 import com.zirakusa.redes.data.CellLog
 import com.zirakusa.redes.data.Places
+import com.zirakusa.redes.data.Survey
+import com.zirakusa.redes.data.SurveyPoint
+import com.zirakusa.redes.data.SurveyStore
+import com.zirakusa.redes.data.Walk
 import com.zirakusa.redes.data.SignalLog
 import com.zirakusa.redes.data.Busy
 import com.zirakusa.redes.data.Channels
@@ -40,7 +44,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER, NETWORK }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
-enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY }
+enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY }
 
 /**
  * The only owner of Redes' state: the connection now, the networks nearby, the speed test running (phase, live speed,
@@ -51,7 +55,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     private val cells: () -> List<Sim> = { emptyList() }, private val signalLog: SignalLog = SignalLog(),
     private val roaming: Roaming = Roaming(kv), private val meter: LatencyMeter? = null, private val reach: Reach? = null,
     /** «Pixel 8»: this phone, for «Yo» and the path diagram. */
-    val model: String = "", private val clock: () -> Long = System::currentTimeMillis) {
+    val model: String = "", private val clock: () -> Long = System::currentTimeMillis, private val surveyStore: SurveyStore = SurveyStore(null)) {
     private val settings = Settings(kv)
     private val history = History(kv)
 
@@ -61,6 +65,22 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var cellSignal by mutableStateOf(emptyList<SimSample>()); private set
     private val cellLog = CellLog()
     private val placeBook = Places(kv)
+    /** «Plano de planta»: the explorations kept, newest first. */
+    var surveys by mutableStateOf(surveyStore.list()); private set
+    /** «Señal» shows «Plano de planta» (kept here so it is still open when an exploration ends). */
+    var floorPlan by mutableStateOf(false)
+    private val walk = Walk()
+    /** The exploration under way: its readings, the way the phone faces (radians from north) and whether it is too dark. */
+    var walkPoints by mutableStateOf(emptyList<SurveyPoint>()); private set
+    var walkSteps by mutableIntStateOf(0); private set
+    var heading by mutableFloatStateOf(0f)
+    var lowLight by mutableStateOf(false)
+    private var walkStart = 0L
+    /** Camera: allowed, or «Seguir sin cámara» chosen for this exploration. */
+    var canCamera by mutableStateOf(false)
+    var noCamera by mutableStateOf(false)
+    /** The camera was asked for once and refused: the button opens the app's settings. */
+    var cameraAsked by mutableStateOf(false)
     /** «Plano de planta»: the places measured, strongest first. */
     var places by mutableStateOf(placeBook.list()); private set
     var roams by mutableStateOf(roaming.list()); private set
@@ -133,6 +153,27 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     /** «Agregar lugar»: the Wi‑Fi's signal here, under [name]; false when there is no name or no Wi‑Fi. */
     fun addPlace(name: String): Boolean = (placeBook.add(name, status.wifi, clock()) != null).also { places = placeBook.list() }
     fun removePlace(name: String) { placeBook.remove(name); places = placeBook.list() }
+
+    /** «Crear nueva exploración»: a walk from here, with the signal of now as its first reading. */
+    fun startSurvey() {
+        walk.start(status.wifi?.dbm); walkPoints = walk.points; walkSteps = 0; walkStart = clock(); lowLight = false; noCamera = false
+        page = Page.SURVEY
+    }
+
+    /** One step the way the phone faces now. */
+    fun stepTaken() { walk.step(heading, status.wifi?.dbm); walkPoints = walk.points; walkSteps = walk.steps }
+
+    /** «Hecho»: kept as [name] («Exploración 3») when it has at least two readings; false when it had too few (nothing is kept). */
+    fun finishSurvey(name: String): Boolean {
+        page = Page.MAIN
+        if (walkPoints.size < SurveyStore.MIN_POINTS) return false
+        surveyStore.save(Survey(walkStart, name, status.wifi?.ssid.orEmpty(), walkStart, walkPoints))
+        surveys = surveyStore.list(); walkPoints = emptyList()
+        return true
+    }
+
+    fun cancelSurvey() { page = Page.MAIN; walkPoints = emptyList() }
+    fun removeSurvey(id: Long) { surveyStore.remove(id); surveys = surveyStore.list() }
 
     fun clearRoaming() { roaming.clear(); roams = emptyList() }
 

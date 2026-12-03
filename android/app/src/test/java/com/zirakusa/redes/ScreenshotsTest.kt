@@ -1,5 +1,7 @@
 package com.zirakusa.redes
 
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -180,13 +182,33 @@ class ScreenshotsTest {
         compose.onNodeWithText("Claro EC").assertExists(); compose.onNodeWithText("Regular").assertExists(); compose.onNodeWithText("Buena").assertExists()
         shot("signal-cell")
         compose.onNodeWithText("Plano de planta").performClick()
-        compose.onNodeWithText("Mide la señal en cada habitación", substring = true).assertExists()
+        compose.onNodeWithText("Crear nueva exploración").assertExists()
+        compose.onNodeWithText("Camina por la casa", substring = true).assertExists()
+        // «Crear nueva exploración»: first the camera is explained; without it, the map fills the screen.
+        compose.onNodeWithText("Crear nueva exploración").performClick()
+        compose.onNodeWithText("Usar la cámara").assertExists(); compose.onNodeWithText("Permitir cámara").assertExists()
+        shot("survey-permission")
+        compose.onNodeWithText("Seguir sin cámara").performClick()
+        compose.onNodeWithText("Hecho").assertIsNotEnabled()
+        // A walk: north, then east, then back south, the signal falling on the way.
+        listOf(0f, 0f, 0f, 0f, 1.57f, 1.57f, 1.57f, 1.57f, 1.57f, 3.14f, 3.14f, 3.14f).forEachIndexed { i, h ->
+            wifi = rimtel.copy(dbm = -48 - i * 3); state.refresh(); state.heading = h; state.stepTaken()
+        }
+        compose.onNodeWithText("12 pasos · 8 m").assertExists(); compose.onNodeWithText("-81 dBm", substring = true).assertExists()
+        shot("survey-walk")
+        compose.onNodeWithText("Hecho").performClick()
+        assertEquals(1, state.surveys.size); assertEquals("Exploración 1", state.surveys[0].name); assertEquals("Rimtel", state.surveys[0].ssid)
+        compose.onNodeWithText("Exploración 1").assertExists(); compose.onNodeWithText("Compartir").assertExists()
+        wifi = rimtel; state.refresh()
         // «Agregar lugar» keeps the signal of now under a name (the dialog is a window of its own; PlacesTest covers the rules).
         assertTrue(state.addPlace("Sala"))
         wifi = rimtel.copy(dbm = -84); state.refresh(); assertTrue(state.addPlace("Patio"))
         compose.onNodeWithText("Sala").assertExists(); compose.onNodeWithText("-84 dBm").assertExists()
         compose.onNodeWithText("Señal débil en Patio", substring = true).assertExists()
+        compose.onNodeWithText("Lugares medidos").assertExists()
         shot("signal-floor-plan")
+        compose.onNodeWithText("Eliminar").performClick()
+        compose.onNodeWithText("¿Eliminar «Exploración 1»?").assertExists()
     }
 
     private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }

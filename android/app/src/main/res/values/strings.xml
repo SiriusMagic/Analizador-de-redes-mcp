@@ -191,7 +191,6 @@
     <string name="performance_go">Ir a Velocidad</string>
     <string name="gateway">Puerta de enlace de red</string>
     <string name="loss_jitter">Pérdida de paquetes: %1$d %%   Jitter: %2$s ms</string>
-    <string name="places_empty">Mide la señal en cada habitación: ve a ella y toca «Agregar lugar». Así ves dónde llega bien el Wi‑Fi.</string>
     <string name="places_weak">Señal débil en %1$s: acerca el router o pon un repetidor.</string>
     <string name="remove_place">Quitar %1$s</string>
     <string name="place_no_wifi">Conéctate a un Wi‑Fi para medir un lugar.</string>
@@ -202,4 +201,30 @@
         <item quantity="one">%1$d prueba en esta red · %2$s</item>
         <item quantity="other">%1$d pruebas en esta red · la última, %2$s</item>
     </plurals>
+    <string name="create_survey">Crear nueva exploración</string>
+    <string name="surveys_empty">Camina por la casa con el teléfono y mira dónde llega bien el Wi‑Fi. La ruta sale de tus pasos y la brújula; la cámara solo te muestra por dónde vas y no se guarda nada de ella.</string>
+    <string name="survey_title">Exploración</string>
+    <string name="survey_name">Exploración %1$d</string>
+    <plurals name="survey_steps">
+        <item quantity="one">%1$d paso · %2$d m</item>
+        <item quantity="other">%1$d pasos · %2$d m</item>
+    </plurals>
+    <string name="survey_done">Hecho</string>
+    <string name="survey_hint">Camina despacio con el teléfono delante. Cada paso anota la señal del Wi‑Fi donde estás.</string>
+    <string name="survey_no_wifi">No estás conectado a un Wi‑Fi: conéctate para medir su señal.</string>
+    <string name="low_light">Hay poca luz: la cámara apenas ve. La señal se sigue midiendo.</string>
+    <string name="survey_discard_title">¿Guardar la exploración?</string>
+    <string name="survey_discard">Descartar</string>
+    <string name="survey_delete">Eliminar</string>
+    <string name="survey_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="survey_share">Compartir</string>
+    <string name="survey_share_text">%1$s (%2$s): promedio %3$s dBm, mejor %4$s dBm, peor %5$s dBm, recorrido de %6$s m. Medido con Redes.</string>
+    <string name="survey_summary">%1$s m · promedio %2$s dBm</string>
+    <string name="camera_title">Usar la cámara</string>
+    <string name="camera_why">La cámara te muestra por dónde caminas mientras ves la señal encima. Las imágenes no se guardan ni salen del teléfono. Puedes explorar sin ella: verás solo el mapa.</string>
+    <string name="camera_denied">La cámara está bloqueada para Redes. Actívala en los ajustes de la app, o sigue sin cámara.</string>
+    <string name="allow_camera">Permitir cámara</string>
+    <string name="without_camera">Seguir sin cámara</string>
+    <string name="no_wifi_short">Sin Wi‑Fi</string>
+    <string name="places_title">Lugares medidos</string>
 </resources>

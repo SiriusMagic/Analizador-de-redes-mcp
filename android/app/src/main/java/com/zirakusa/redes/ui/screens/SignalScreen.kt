@@ -1,6 +1,14 @@
 package com.zirakusa.redes.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.remember
+import com.zirakusa.redes.data.Survey
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -98,7 +106,6 @@ private val NearColor = Color(0xFF4FC3F7)
  * access point changes of your own network at the end.
  */
 @Composable fun SignalScreen(state: RedesState, actions: AppActions, zone: ZoneId = ZoneId.systemDefault(), now: Long = state.now()) {
-    var view by rememberSaveable { mutableIntStateOf(0) }
     var cell by rememberSaveable { mutableStateOf(state.status.link == Link.CELLULAR) }
     var sub by rememberSaveable { mutableIntStateOf(0) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -109,18 +116,18 @@ private val NearColor = Color(0xFF4FC3F7)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ViewPicker(view) { view = it }
-            if (view == 0) {
+            ViewPicker(if (state.floorPlan) 1 else 0) { state.floorPlan = it == 1 }
+            if (!state.floorPlan) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Toggle(stringResource(R.string.wifi), !cell) { cell = false; sub = 0 }
                     Toggle(stringResource(R.string.cellular), cell) { cell = true; sub = 0 }
                 }
                 if (cell) CellPart(state, actions, sub, now) { sub = it } else WifiPart(state, sub, now, zone) { sub = it }
-            } else PlacesPart(state, zone) { adding = true }
+            } else { FloorPlan(state, actions, zone); if (state.places.isNotEmpty()) PlacesPart(state, zone) }
             RoamingCard(state, actions, zone)
         }
     }
-    if (adding) AddPlace(state, onDone = { saved -> adding = false; if (saved) view = 1 })
+    if (adding) AddPlace(state, onDone = { saved -> adding = false; if (saved) state.floorPlan = true })
 }
 
 private const val WINDOW = 5 * 60_000L
@@ -295,15 +302,45 @@ private val simColors = listOf(NearColor, Look.Blue, UpColor)
 
 // ——— Plano de planta ———
 
-/** The places measured, strongest first, each with its bar; where the signal is weak, what to do. */
-@Composable private fun PlacesPart(state: RedesState, zone: ZoneId, onAdd: () -> Unit) = Card {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.places.isEmpty()) {
-            Icon(Icons.Outlined.Layers, null, Modifier.size(40.dp).align(Alignment.CenterHorizontally), tint = Look.Blue)
-            Text(stringResource(R.string.places_empty), Modifier.fillMaxWidth(), color = RedesColors.Muted, textAlign = TextAlign.Center)
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MainButton(stringResource(R.string.add_place), onClick = onAdd) }
-            return@Column
+/** «Crear nueva exploración» and the explorations kept, each with its heat map, network, date, and Eliminar / Compartir. */
+@Composable private fun FloorPlan(state: RedesState, actions: AppActions, zone: ZoneId) {
+    StartButton(stringResource(R.string.create_survey), enabled = true) { state.startSurvey() }
+    if (state.surveys.isEmpty()) Text(stringResource(R.string.surveys_empty), Modifier.fillMaxWidth().padding(8.dp), color = RedesColors.Muted, textAlign = TextAlign.Center)
+    var deleting by remember { mutableStateOf<Survey?>(null) }
+    state.surveys.forEach { s ->
+        Card {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                HeatMap(s.points, Modifier.size(96.dp))
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = RedesColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.ssid.ifBlank { "—" }, style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(Instant.ofEpochMilli(s.at).atZone(zone)),
+                        style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted)
+                    s.average?.let { Text(stringResource(R.string.survey_summary, "${s.distance.toInt()}", "$it"), style = MaterialTheme.typography.bodySmall, color = heatColor(it)) }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ deleting = s }, Modifier.weight(1f), shape = Look.Rounded, border = BorderStroke(1.dp, Look.Bad)) {
+                    Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp), tint = Look.Bad); Text(stringResource(R.string.survey_delete), Modifier.padding(start = 6.dp), color = Look.Bad)
+                }
+                Button({ actions.shareSurvey(s) }, Modifier.weight(1f), shape = Look.Rounded, colors = ButtonDefaults.buttonColors(containerColor = Look.Blue, contentColor = Color.White)) {
+                    Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Text(stringResource(R.string.survey_share), Modifier.padding(start = 6.dp))
+                }
+            }
         }
+    }
+    if (state.surveys.isNotEmpty()) Legend(Modifier.padding(horizontal = 4.dp), dark = false)
+    deleting?.let { s ->
+        AlertDialog({ deleting = null }, title = { Text(stringResource(R.string.survey_delete_title, s.name)) },
+            confirmButton = { TextButton({ state.removeSurvey(s.id); deleting = null }) { Text(stringResource(R.string.survey_delete), color = Look.Bad) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(R.string.cancel)) } })
+    }
+}
+
+/** «Lugares medidos» (from «Agregar lugar»), strongest first, each with its bar; where the signal is weak, what to do. */
+@Composable private fun PlacesPart(state: RedesState, zone: ZoneId) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    SectionTitle(stringResource(R.string.places_title))
+    Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.places.forEachIndexed { i, p ->
             if (i > 0) Divider()
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,7 +359,7 @@ private val simColors = listOf(NearColor, Look.Blue, UpColor)
         }
         val weak = state.places.filter { it.level == SignalLevel.WEAK || it.level == SignalLevel.POOR }
         if (weak.isNotEmpty()) Text(stringResource(R.string.places_weak, weak.joinToString(", ") { it.name }), style = MaterialTheme.typography.bodyMedium, color = Look.Warn)
-    }
+    } }
 }
 
 @Composable private fun Bar(f: Float, color: Color) {
