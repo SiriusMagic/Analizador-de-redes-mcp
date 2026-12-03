@@ -60,4 +60,11 @@ enum class CellTech(val label: String, val weakBelow: Int, val old: Boolean) {
 data class Sim(val slot: Int, val carrier: String, val tech: CellTech, val dbm: Int?) {
     val weak get() = dbm != null && dbm < tech.weakBelow
     val warnings get() = (if (weak) 1 else 0) + (if (tech.old) 1 else 0)
+    /**
+     * How good the signal is for its kind of network, in steps of 10 dB around where it turns weak (so «Regular» is
+     * exactly when Velocidad warns): excellent, good, fair, weak, poor; null when Android does not say.
+     */
+    val level get() = dbm?.let { d -> val w = tech.weakBelow
+        when { d >= w + 10 -> SignalLevel.EXCELLENT; d >= w -> SignalLevel.GOOD; d >= w - 10 -> SignalLevel.FAIR; d >= w - 20 -> SignalLevel.WEAK; else -> SignalLevel.POOR }
+    }
 }

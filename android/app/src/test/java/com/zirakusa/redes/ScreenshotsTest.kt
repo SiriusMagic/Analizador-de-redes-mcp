@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import com.zirakusa.redes.data.AccessPoint
 import com.zirakusa.redes.data.CellTech
 import com.zirakusa.redes.data.Security
@@ -34,6 +35,7 @@ import com.zirakusa.redes.ui.RedesApp
 import com.zirakusa.redes.ui.RedesState
 import com.zirakusa.redes.ui.theme.RedesTheme
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,7 +80,7 @@ class ScreenshotsTest {
         }
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
         tab("Señal")
-        compose.onNodeWithText("5 GHz (80 MHz)").assertExists(); compose.onNodeWithText("↓ 780  ↑ 650 Mbps").assertExists()
+        compose.onNodeWithText("5 GHz (80 MHz)").assertExists(); compose.onNodeWithText("↓ 780 ↑ 650").assertExists()
         compose.onNodeWithText("Roaming de punto de acceso").assertExists()
         shot("signal")
         tab("Velocidad")
@@ -140,6 +142,51 @@ class ScreenshotsTest {
         shot("speed-like-screenshots")
         compose.onNodeWithText("Todos los resultados").performClick()
         compose.onNodeWithText("Aún no hay pruebas. Toca «Iniciar prueba de velocidad».").assertExists()
+    }
+
+    /** «Señal» with the owner's screenshots: Wi‑Fi (Señal, Rendimiento, Latencia), Celular with two SIMs, and the floor plan. */
+    @Config(qualifiers = "es-w411dp-h1400dp-xhdpi")
+    @Test fun signalLikeTheScreenshots() {
+        var t = 1_763_700_000_000L
+        val rimtel = WifiNow("Rimtel", "46:93:60:29:ea:57", -53, 2412, 117, 4, Security.WPA2, widthMhz = 20, rxMbps = 117, txMbps = 78)
+        var wifi = rimtel
+        val status = { Status(Link.WIFI, true, false, wifi, addresses = listOf("192.168.1.232"), gateway = "192.168.1.1") }
+        var n = 0
+        val pinger = object : Pinger {
+            override suspend fun gateway(address: String) = 4.0 + (n++ % 3)
+            override suspend fun internet() = 60.0 + (n * 7 % 30)
+        }
+        val meter = LatencyMeter(pinger, LatencyLog()) { t }
+        var claro = -97
+        val h = History(values)
+        h.add(Result(0, t - 3_600_000, 41.5, 12.2, 38.0, 6.0, Link.WIFI, "Rimtel", "UIO"))
+        val state = RedesState(values, Runner(h, FakeServer(), Settings(values)), status, { emptyList() },
+            cells = { listOf(Sim(1, "Claro EC", CellTech.G4, claro), Sim(2, "Movistar", CellTech.G4_PLUS, -90)) }, meter = meter,
+            launch = { block -> runBlocking { block() } }, model = "Infinix GT 30 Pro", clock = { t })
+        state.canName = true; state.canPhone = true
+        repeat(100) { i -> wifi = rimtel.copy(dbm = if (i < 60) -50 else -53 - i % 3); claro = -96 - i / 30; state.refresh(); runBlocking { state.measureLatency() }; t += 2_000 }
+        compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
+        tab("Señal")
+        compose.onNodeWithText("Intensidad de señal").assertExists(); compose.onNodeWithText("2,4 GHz (20 MHz)").assertExists()
+        compose.onNodeWithText("46:93:60:29:EA:57").assertExists(); compose.onNodeWithText("CONECTADA").assertExists()
+        shot("signal-wifi")
+        compose.onNodeWithText("Rendimiento").performClick()
+        compose.onNodeWithText("1 prueba en esta red", substring = true).assertExists()
+        shot("signal-performance")
+        compose.onNodeWithText("Latencia").performClick()
+        compose.onNodeWithText("Puerta de enlace de red").assertExists(); compose.onNodeWithText("speed.cloudflare.com").assertExists()
+        shot("signal-latency")
+        compose.onNodeWithText("Celular").performClick()
+        compose.onNodeWithText("Claro EC").assertExists(); compose.onNodeWithText("Regular").assertExists(); compose.onNodeWithText("Buena").assertExists()
+        shot("signal-cell")
+        compose.onNodeWithText("Plano de planta").performClick()
+        compose.onNodeWithText("Mide la señal en cada habitación", substring = true).assertExists()
+        // «Agregar lugar» keeps the signal of now under a name (the dialog is a window of its own; PlacesTest covers the rules).
+        assertTrue(state.addPlace("Sala"))
+        wifi = rimtel.copy(dbm = -84); state.refresh(); assertTrue(state.addPlace("Patio"))
+        compose.onNodeWithText("Sala").assertExists(); compose.onNodeWithText("-84 dBm").assertExists()
+        compose.onNodeWithText("Señal débil en Patio", substring = true).assertExists()
+        shot("signal-floor-plan")
     }
 
     private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }

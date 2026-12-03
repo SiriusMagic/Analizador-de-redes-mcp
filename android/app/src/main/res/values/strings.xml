@@ -118,15 +118,10 @@
     <string name="icon_hint">Cambia el icono de la pantalla de inicio. Algunos lanzadores tardan unos segundos en mostrarlo.</string>
     <string name="tab_signal">Señal</string>
     <string name="signal_no_wifi">Conéctate a un Wi‑Fi para ver su señal. La latencia se mide igual.</string>
-    <string name="band_width">Banda (ancho)</string>
-    <string name="channel_title">Canal</string>
-    <string name="phy_speed">Velocidad PHY</string>
-    <string name="signal_chart">Señal en los últimos 5 minutos</string>
+    <string name="phy_speed">Velocidad PHY (Mbps)</string>
     <string name="signal_wait">Midiendo cada 2 segundos mientras Redes está abierta…</string>
     <string name="latency">Latencia</string>
-    <string name="latency_router">Router</string>
     <string name="latency_internet">Internet</string>
-    <string name="latency_detail">jitter %1$s ms · pérdida %2$d %%</string>
     <string name="latency_wait">Midiendo… (al router de tu red y a speed.cloudflare.com)</string>
     <string name="latency_hint">Últimos 3 minutos, cada 2 s mientras esta pantalla está abierta. Con datos móviles y ahorro de datos, Internet cada 10 s.</string>
     <string name="roaming">Roaming de punto de acceso</string>
@@ -187,4 +182,24 @@
     <string name="latency_cloudflare">Cloudflare</string>
     <string name="path_available">Disponible</string>
     <string name="no_results">Aún no hay pruebas. Toca «Iniciar prueba de velocidad».</string>
+    <string name="add_place">Agregar lugar</string>
+    <string name="signal_strength">Intensidad de señal</string>
+    <string name="floor_plan">Plano de planta</string>
+    <string name="l_band_short">Banda</string>
+    <string name="performance">Rendimiento</string>
+    <string name="performance_none">Aún no hay pruebas de velocidad en esta red. Haz una para ver aquí qué puedes hacer con ella.</string>
+    <string name="performance_go">Ir a Velocidad</string>
+    <string name="gateway">Puerta de enlace de red</string>
+    <string name="loss_jitter">Pérdida de paquetes: %1$d %%   Jitter: %2$s ms</string>
+    <string name="places_empty">Mide la señal en cada habitación: ve a ella y toca «Agregar lugar». Así ves dónde llega bien el Wi‑Fi.</string>
+    <string name="places_weak">Señal débil en %1$s: acerca el router o pon un repetidor.</string>
+    <string name="remove_place">Quitar %1$s</string>
+    <string name="place_no_wifi">Conéctate a un Wi‑Fi para medir un lugar.</string>
+    <string name="place_hint">Se guarda la señal de ahora: %1$d dBm en %2$s.</string>
+    <string name="place_name">Nombre del lugar (Sala, Cocina…)</string>
+    <string name="save">Guardar</string>
+    <plurals name="performance_last">
+        <item quantity="one">%1$d prueba en esta red · %2$s</item>
+        <item quantity="other">%1$d pruebas en esta red · la última, %2$s</item>
+    </plurals>
 </resources>

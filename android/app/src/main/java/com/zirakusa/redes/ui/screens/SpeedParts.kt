@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +69,7 @@ import com.zirakusa.redes.data.LatencyStats
 import com.zirakusa.redes.data.Link
 import com.zirakusa.redes.data.Ping
 import com.zirakusa.redes.data.Sim
+import com.zirakusa.redes.data.SignalLevel
 import com.zirakusa.redes.data.Verdict
 import com.zirakusa.redes.data.WifiFactors
 import com.zirakusa.redes.ui.AppActions
@@ -85,7 +88,7 @@ object Look {
 }
 
 /** The top of «Velocidad»: the profile circle (Ajustes) on the left, the app's name with the Wi‑Fi in the middle. */
-@Composable fun SpeedTopBar(state: RedesState) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+@Composable fun SpeedTopBar(state: RedesState, action: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(40.dp).clip(CircleShape).background(RedesColors.Chip).clickable(onClickLabel = stringResource(R.string.settings)) { state.page = Page.SETTINGS },
         contentAlignment = Alignment.Center) {
@@ -96,9 +99,9 @@ object Look {
         Icon(if (state.status.link == Link.NONE) Icons.Outlined.WifiOff else Icons.Outlined.Wifi, null, Modifier.size(26.dp),
             tint = if (online) Look.Good else RedesColors.Muted)
         Text(stringResource(R.string.app_name), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold, color = RedesColors.Text)
+            fontWeight = FontWeight.Bold, color = RedesColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Box(Modifier.size(40.dp))
+    Box(Modifier.widthIn(min = 40.dp), contentAlignment = Alignment.CenterEnd) { action?.invoke() }
 }
 
 /** «Iniciar prueba de velocidad»: wide, blue, 12 dp corners. */
@@ -192,16 +195,39 @@ private fun signalTone(weak: Boolean) = if (weak) Look.Warn else Look.Good
 @Composable fun CellFactorsSection(state: RedesState, actions: AppActions) {
     SectionTitle(stringResource(R.string.cell_factors))
     when {
-        !state.canPhone -> Column(Modifier.fillMaxWidth().clip(Look.Rounded).border(1.dp, RedesColors.Chip, Look.Rounded).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(if (state.phoneAsked) R.string.phone_denied else R.string.phone_why), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
-            if (state.phoneAsked) MainButton(stringResource(R.string.open_app_settings), onClick = actions.appSettings)
-            else MainButton(stringResource(R.string.allow_phone), onClick = actions.allowPhone)
-        }
+        !state.canPhone -> PhonePermission(state, actions)
         state.sims.isEmpty() -> Text(stringResource(R.string.no_sim), Modifier.padding(start = 4.dp), color = RedesColors.Muted)
         else -> state.sims.forEach { SimCard(it) }
     }
 }
+
+/** Why Redes asks for the phone permission (only to see the SIMs), or how to give it after a «no». */
+@Composable fun PhonePermission(state: RedesState, actions: AppActions) = Column(Modifier.fillMaxWidth().clip(Look.Rounded)
+    .border(1.dp, RedesColors.Chip, Look.Rounded).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(stringResource(if (state.phoneAsked) R.string.phone_denied else R.string.phone_why), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
+    if (state.phoneAsked) MainButton(stringResource(R.string.open_app_settings), onClick = actions.appSettings)
+    else MainButton(stringResource(R.string.allow_phone), onClick = actions.allowPhone)
+}
+
+/** A signal level's colour: green when good, orange when fair, red when weak. */
+fun levelTone(l: SignalLevel) = when (l) {
+    SignalLevel.EXCELLENT, SignalLevel.GOOD -> Look.Good; SignalLevel.FAIR -> Look.Warn; SignalLevel.WEAK, SignalLevel.POOR -> Look.Bad
+}
+
+/** A bordered white card, as on «Velocidad». */
+@Composable fun Card(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(Look.Rounded).border(1.dp, RedesColors.Chip, Look.Rounded).background(RedesColors.Card), content = content)
+
+/** A few choices in a grey pill; the chosen one is white with blue letters. */
+@Composable fun PillTabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) =
+    Row(modifier.fillMaxWidth().clip(Look.Rounded).background(RedesColors.Chip).padding(4.dp)) {
+        labels.forEachIndexed { i, label ->
+            val on = i == selected
+            Text(label, Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) RedesColors.Card else Color.Transparent)
+                .clickable(role = Role.Tab) { onSelect(i) }.padding(vertical = 10.dp), style = MaterialTheme.typography.bodyLarge,
+                color = if (on) Look.Blue else RedesColors.Muted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 
 @Composable private fun SimCard(sim: Sim) = FactorCard(stringResource(R.string.sim_n, sim.slot), listOf(
     FactorValue(stringResource(R.string.l_carrier), sim.carrier.ifBlank { "—" }),

@@ -26,6 +26,17 @@ class SignalLog(capacity: Int = 180) {
     fun recent(now: Long, ms: Long) = ring.list().filter { now - it.at in 0..ms }
 }
 
+/** One reading of a SIM's signal: when (ms), which SIM and how strong (dBm). */
+data class SimSample(val at: Long, val slot: Int, val dbm: Int)
+
+/** «Señal › Celular»: each SIM's signal every ~2 s while Redes is open, only in memory (6 minutes with two SIMs). */
+class CellLog(capacity: Int = 360) {
+    val ring = Ring<SimSample>(capacity)
+    fun add(at: Long, sims: List<Sim>) = sims.forEach { s -> s.dbm?.takeIf { it in -140..-20 }?.let { ring.add(SimSample(at, s.slot, it)) } }
+    /** The readings of the last [ms] before [now]. */
+    fun recent(now: Long, ms: Long) = ring.list().filter { now - it.at in 0..ms }
+}
+
 /** A point of a chart: x and y from 0 to 1 (y up); y null is a gap (a lost ping). */
 data class ChartPoint(val x: Float, val y: Float?)
 

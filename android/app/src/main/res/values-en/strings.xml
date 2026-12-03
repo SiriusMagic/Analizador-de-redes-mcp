@@ -117,15 +117,10 @@
     <string name="icon_hint">Changes the home-screen icon. Some launchers take a few seconds to show it.</string>
     <string name="tab_signal">Signal</string>
     <string name="signal_no_wifi">Connect to a Wi‑Fi to see its signal. Latency is measured anyway.</string>
-    <string name="band_width">Band (width)</string>
-    <string name="channel_title">Channel</string>
-    <string name="phy_speed">PHY speed</string>
-    <string name="signal_chart">Signal over the last 5 minutes</string>
+    <string name="phy_speed">PHY speed (Mbps)</string>
     <string name="signal_wait">Measuring every 2 seconds while Redes is open…</string>
     <string name="latency">Latency</string>
-    <string name="latency_router">Router</string>
     <string name="latency_internet">Internet</string>
-    <string name="latency_detail">jitter %1$s ms · loss %2$d %%</string>
     <string name="latency_wait">Measuring… (to your network\'s router and to speed.cloudflare.com)</string>
     <string name="latency_hint">Last 3 minutes, every 2 s while this screen is open. On mobile data with data saver, Internet every 10 s.</string>
     <string name="roaming">Access point roaming</string>
@@ -186,4 +181,24 @@
     <string name="latency_cloudflare">Cloudflare</string>
     <string name="path_available">Available</string>
     <string name="no_results">No tests yet. Tap «Start speed test».</string>
+    <string name="add_place">Add place</string>
+    <string name="signal_strength">Signal strength</string>
+    <string name="floor_plan">Floor plan</string>
+    <string name="l_band_short">Band</string>
+    <string name="performance">Performance</string>
+    <string name="performance_none">No speed tests on this network yet. Run one to see here what it is good for.</string>
+    <string name="performance_go">Go to Speed</string>
+    <string name="gateway">Network gateway</string>
+    <string name="loss_jitter">Packet loss: %1$d %%   Jitter: %2$s ms</string>
+    <string name="places_empty">Measure the signal in each room: go there and tap «Add place». You will see where the Wi‑Fi reaches well.</string>
+    <string name="places_weak">Weak signal in %1$s: move the router closer or add a repeater.</string>
+    <string name="remove_place">Remove %1$s</string>
+    <string name="place_no_wifi">Connect to a Wi‑Fi to measure a place.</string>
+    <string name="place_hint">The signal now is kept: %1$d dBm on %2$s.</string>
+    <string name="place_name">Place name (Living room, Kitchen…)</string>
+    <string name="save">Save</string>
+    <plurals name="performance_last">
+        <item quantity="one">%1$d test on this network · %2$s</item>
+        <item quantity="other">%1$d tests on this network · the last, %2$s</item>
+    </plurals>
 </resources>
