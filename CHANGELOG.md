@@ -6,6 +6,14 @@
   de servidor» (Cloudflare elige el más cercano). Debajo, en tarjetas: **Factores de velocidad del Wi‑Fi** (veredicto
   con (i), Espectro, Potencial de radio y Salud del canal), **Factores de velocidad celular** (una por SIM) y **Latencia
   de red** (Portal y Cloudflare; la flecha abre Señal). Cada tarjeta dice «1 ⚠» o ✓; tocarla muestra qué hacer.
+- **Señal, renovada:** «Agregar lugar» arriba; **Intensidad de señal** con **Wi‑Fi / Celular**. En Wi‑Fi, banda, señal
+  y velocidad PHY (↓/↑), y tres pestañas: **Señal** (punto de acceso con «CONECTADA» y el gráfico relleno), **Rendimiento**
+  (la última prueba de velocidad en esa red y para qué sirve) y **Latencia** (puerta de enlace e Internet, con pérdida de
+  paquetes y jitter). En Celular, el gráfico de cada SIM con su calidad (Excelente, Buena, Regular…, «Regular» justo
+  cuando Velocidad avisa) y la latencia a Internet. El roaming queda al final.
+- **Nuevo: Plano de planta.** En cada habitación toca «Agregar lugar», ponle nombre y se guarda la señal de ese momento;
+  la lista va de mejor a peor señal, con su barra, y avisa dónde conviene acercar el router o poner un repetidor
+  (`data/Places.kt`, en el teléfono, fuera de copias, hasta 30 lugares).
 - **Barra inferior nueva** con cinco pestañas: Velocidad, Señal, Escanear (las Wi‑Fi cercanas), Descubrir y Red.
 - **Tema claro de fábrica**, con fondo blanco y tarjetas con borde fino (los demás temas siguen en Ajustes).
 

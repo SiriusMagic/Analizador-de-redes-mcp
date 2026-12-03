@@ -1,6 +1,46 @@
 package com.zirakusa.redes.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import com.zirakusa.redes.data.Link
+import com.zirakusa.redes.data.Places
+import com.zirakusa.redes.data.Radio
+import com.zirakusa.redes.data.SignalLevel
+import com.zirakusa.redes.data.Use
+import com.zirakusa.redes.ui.Tab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +51,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +65,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -48,85 +88,275 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-/** Internet's line on the latency chart (the router's is the accent). */
-val InternetColor = Color(0xFF9FA8FF)
+/** Internet's line on the latency charts; the router's (and the first SIM's) is a lighter blue. */
+val InternetColor = Look.Blue
+private val NearColor = Color(0xFF4FC3F7)
 
 /**
- * «Señal»: the connected Wi‑Fi (band and width, dBm, link speed ↓/↑) with its signal over the last 5 minutes, the
- * latency to the router and to Internet with loss, and the access point changes of your own network.
+ * «Señal»: «Agregar lugar» at the top; «Intensidad de señal» (Wi‑Fi: band, signal and PHY speed, then Señal ·
+ * Rendimiento · Latencia; Celular: each SIM's signal and the latency) or «Plano de planta» (the places measured); and the
+ * access point changes of your own network at the end.
  */
-@Composable fun SignalScreen(state: RedesState, actions: AppActions, zone: ZoneId = ZoneId.systemDefault(), now: Long = state.now()) =
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.tab_signal), Modifier.fillMaxWidth().padding(top = 20.dp, start = 4.dp), fontSize = 26.sp)
-        val w = state.status.wifi
-        if (w == null) Group { Text(stringResource(R.string.signal_no_wifi), Modifier.padding(20.dp), color = RedesColors.Muted) }
-        else {
-            Group {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(w.ssid ?: stringResource(R.string.wifi_hidden_name), fontSize = 20.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${w.dbm}", fontSize = 48.sp)
-                        Text(" dBm · ${stringResource(levelName(w.level))}", Modifier.padding(bottom = 9.dp), fontSize = 17.sp, color = RedesColors.Muted)
-                    }
-                }
-                Divider(); Item(stringResource(R.string.band_width), null, value = w.bandWidth, onClick = null)
-                Divider(); Item(stringResource(R.string.channel_title), null, value = "${w.channel}", onClick = null)
-                Divider(); Item(stringResource(R.string.phy_speed), null, value = "↓ ${w.downMbps}  ↑ ${w.upMbps} Mbps", onClick = null)
-            }
-            Caption(stringResource(R.string.signal_chart))
-            Group {
-                val range = Chart.dbm(state.signal.map { it.dbm })
-                LineChart(listOf(Chart.points(state.signal.map { it.at to it.dbm.toDouble() }, now, WINDOW, range) to RedesColors.Accent), range, "dBm",
-                    Modifier.padding(16.dp))
-                if (state.signal.isEmpty()) Text(stringResource(R.string.signal_wait), Modifier.padding(start = 20.dp, bottom = 16.dp), color = RedesColors.Muted, fontSize = 14.sp)
-            }
+@Composable fun SignalScreen(state: RedesState, actions: AppActions, zone: ZoneId = ZoneId.systemDefault(), now: Long = state.now()) {
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    var cell by rememberSaveable { mutableStateOf(state.status.link == Link.CELLULAR) }
+    var sub by rememberSaveable { mutableIntStateOf(0) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        SpeedTopBar(state) {
+            Text(stringResource(R.string.add_place), Modifier.clip(Look.Rounded).clickable(role = Role.Button) { adding = true }.padding(8.dp),
+                style = MaterialTheme.typography.titleMedium, color = Look.Blue, maxLines = 1)
         }
-        LatencyCard(state, now)
-        RoamingCard(state, actions, zone)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ViewPicker(view) { view = it }
+            if (view == 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Toggle(stringResource(R.string.wifi), !cell) { cell = false; sub = 0 }
+                    Toggle(stringResource(R.string.cellular), cell) { cell = true; sub = 0 }
+                }
+                if (cell) CellPart(state, actions, sub, now) { sub = it } else WifiPart(state, sub, now, zone) { sub = it }
+            } else PlacesPart(state, zone) { adding = true }
+            RoamingCard(state, actions, zone)
+        }
     }
+    if (adding) AddPlace(state, onDone = { saved -> adding = false; if (saved) view = 1 })
+}
 
 private const val WINDOW = 5 * 60_000L
+private const val LATENCY_WINDOW = 3 * 60_000L
 
-@Composable private fun LatencyCard(state: RedesState, now: Long) {
-    Caption(stringResource(R.string.latency))
-    Group {
-        val g = LatencyStats.of(state.gatewayPings); val i = LatencyStats.of(state.internetPings)
-        LatencyRow(stringResource(R.string.latency_router), state.status.gateway.ifBlank { "—" }, g, RedesColors.Accent)
-        Divider()
-        LatencyRow(stringResource(R.string.latency_internet), "speed.cloudflare.com", i, InternetColor)
-        val range = Chart.ms((state.gatewayPings + state.internetPings).mapNotNull { it.ms })
-        fun pts(p: List<Ping>) = Chart.points(p.map { it.at to it.ms }, now, LATENCY_WINDOW, range)
-        LineChart(listOf(pts(state.gatewayPings) to RedesColors.Accent, pts(state.internetPings) to InternetColor), range, "ms", Modifier.padding(16.dp))
-        Text(stringResource(if (state.gatewayPings.isEmpty() && state.internetPings.isEmpty()) R.string.latency_wait else R.string.latency_hint),
-            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), color = RedesColors.Muted, fontSize = 13.sp)
+/** «Intensidad de señal» or «Plano de planta», as two big buttons in a white card. */
+@Composable private fun ViewPicker(view: Int, onSelect: (Int) -> Unit) = Card {
+    Row(Modifier.padding(6.dp)) {
+        listOf(Icons.AutoMirrored.Outlined.ShowChart to R.string.signal_strength, Icons.Outlined.Layers to R.string.floor_plan).forEachIndexed { i, (icon, label) ->
+            val on = view == i
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) RedesColors.Chip.copy(alpha = 0.6f) else Color.Transparent)
+                .clickable(role = Role.Tab) { onSelect(i) }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, Modifier.size(28.dp), tint = if (on) Look.Blue else RedesColors.Muted)
+                Text(stringResource(label), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge,
+                    color = if (on) Look.Blue else RedesColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
-private const val LATENCY_WINDOW = 3 * 60_000L
+/** «Wi‑Fi» / «Celular»: the chosen one outlined in blue. */
+@Composable private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) =
+    Text(label, Modifier.clip(Look.Rounded).then(if (on) Modifier.border(1.5.dp, Look.Blue, Look.Rounded) else Modifier)
+        .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.bodyLarge, color = if (on) Look.Blue else RedesColors.Muted)
 
-@Composable private fun LatencyRow(title: String, where: String, s: LatencyStats, color: Color) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).clip(CircleShape).background(color))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, fontSize = 17.sp)
-            Text(where, color = RedesColors.Muted, fontSize = 13.sp)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(s.average?.let { "${ms(it)} ms" } ?: "—", fontSize = 17.sp)
-            if (s.count > 0) Text(stringResource(R.string.latency_detail, s.jitter?.let(::ms) ?: "—", s.lossPercent),
-                color = if (s.lossPercent > 0) RedesColors.Danger else RedesColors.Muted, fontSize = 13.sp)
+// ——— Wi‑Fi ———
+
+@Composable private fun WifiPart(state: RedesState, sub: Int, now: Long, zone: ZoneId, onSub: (Int) -> Unit) {
+    val w = state.status.wifi
+    if (w == null) {
+        Card { Text(stringResource(R.string.signal_no_wifi), Modifier.padding(16.dp), color = RedesColors.Muted) }
+        Card(Modifier) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { LatencyPart(state, now, gateway = true) } }
+        return
+    }
+    Card {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Summary(stringResource(R.string.l_band_short), Modifier.weight(1.1f)) { Text(w.bandWidth, color = RedesColors.Text) }
+            Summary(stringResource(R.string.l_signal), Modifier.weight(0.8f)) { Text("${w.dbm} dBm", color = levelTone(w.level)) }
+            Summary(stringResource(R.string.phy_speed), Modifier.weight(1.3f)) {
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = NearColor)) { append("↓ ${w.downMbps}") }
+                    append(" "); withStyle(SpanStyle(color = UpColor)) { append("↑ ${w.upMbps}") }
+                })
+            }
         }
     }
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            PillTabs(listOf(stringResource(R.string.l_signal), stringResource(R.string.performance), stringResource(R.string.latency)), sub, onSelect = onSub)
+            when (sub) {
+                0 -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Router, null, Modifier.size(36.dp), tint = RedesColors.Muted)
+                        Text(stringResource(R.string.path_ap), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
+                        w.bssid?.let { Text(it.uppercase(), style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(Look.Blue))
+                        Text(w.band?.label ?: "—", Modifier.padding(start = 8.dp), color = RedesColors.Muted)
+                        Text(stringResource(R.string.connected).uppercase(), Modifier.padding(start = 10.dp).border(1.5.dp, Look.Good, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Look.Good)
+                        Text("${w.dbm} dBm", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                            color = levelTone(w.level), textAlign = TextAlign.End)
+                    }
+                    val range = Chart.dbm(state.signal.map { it.dbm })
+                    LineChart(listOf(Chart.points(state.signal.map { it.at to it.dbm.toDouble() }, now, WINDOW, range) to Look.Blue), range, "dBm", fill = true)
+                    if (state.signal.isEmpty()) Text(stringResource(R.string.signal_wait), color = RedesColors.Muted, fontSize = 14.sp)
+                }
+                1 -> Performance(state, w.ssid.orEmpty(), zone)
+                else -> LatencyPart(state, now, gateway = true)
+            }
+        }
+    }
+}
+
+@Composable private fun Summary(label: String, modifier: Modifier, value: @Composable () -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
+    value()
+}
+
+/** «Rendimiento»: the last speed test on this Wi‑Fi and what it is good for, or how to get one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun Performance(state: RedesState, ssid: String, zone: ZoneId) {
+    val mine = state.results.filter { it.link == Link.WIFI && ssid.isNotBlank() && it.network == ssid }
+    val r = mine.firstOrNull()
+    if (r == null) {
+        Text(stringResource(R.string.performance_none), Modifier.fillMaxWidth(), color = RedesColors.Muted, textAlign = TextAlign.Center)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MainButton(stringResource(R.string.performance_go)) { state.tab = Tab.SPEED } }
+        return
+    }
+    Text(pluralStringResource(R.plurals.performance_last, mine.size, mine.size, DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(r.at).atZone(zone))),
+        color = RedesColors.Muted, style = MaterialTheme.typography.bodyMedium)
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("↓ ${num(r.down)}", style = MaterialTheme.typography.headlineSmall, color = NearColor)
+        Text("↑ ${num(r.up)}", style = MaterialTheme.typography.headlineSmall, color = UpColor)
+        Text("Mbps · ${r.ping.toInt()} ms", Modifier.padding(bottom = 3.dp), color = RedesColors.Muted)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Use.entries.forEach { u ->
+            val ok = u in r.uses
+            Text((if (ok) "✓ " else "✗ ") + stringResource(useName(u)), Modifier.clip(CircleShape)
+                .background(if (ok) Look.Good.copy(alpha = 0.15f) else RedesColors.Chip).padding(horizontal = 12.dp, vertical = 7.dp),
+                color = if (ok) RedesColors.Text else RedesColors.Muted, fontSize = 14.sp)
+        }
+    }
+}
+
+/** «Latencia»: the router (only on Wi‑Fi) and Internet with their last values, then the chart with the loss and jitter. */
+@Composable private fun LatencyPart(state: RedesState, now: Long, gateway: Boolean) {
+    val showGateway = gateway && state.status.gateway.isNotBlank()
+    val g = LatencyStats.of(state.gatewayPings); val i = LatencyStats.of(state.internetPings)
+    if (showGateway) { LatencyRow(Icons.Outlined.Router, stringResource(R.string.gateway), state.status.gateway, g, NearColor); Divider() }
+    LatencyRow(Icons.Outlined.Language, stringResource(R.string.latency_internet), "speed.cloudflare.com", i, InternetColor)
+    val shown = if (showGateway) state.gatewayPings + state.internetPings else state.internetPings
+    val range = Chart.ms(shown.mapNotNull { it.ms })
+    fun pts(p: List<Ping>) = Chart.points(p.map { it.at to it.ms }, now, LATENCY_WINDOW, range)
+    Text(stringResource(R.string.loss_jitter, i.lossPercent, i.jitter?.let(::ms) ?: "—"), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
+    LineChart(listOfNotNull(if (showGateway) pts(state.gatewayPings) to NearColor else null, pts(state.internetPings) to InternetColor), range, "ms", fill = true)
+    Text(stringResource(if (state.gatewayPings.isEmpty() && state.internetPings.isEmpty()) R.string.latency_wait else R.string.latency_hint),
+        color = RedesColors.Muted, fontSize = 13.sp)
+}
+
+@Composable private fun LatencyRow(icon: ImageVector, title: String, where: String, s: LatencyStats, color: Color) =
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Icon(icon, null, Modifier.padding(start = 10.dp).size(32.dp), tint = RedesColors.Muted)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
+            Text(where, style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted)
+        }
+        Text(s.average?.let { "${ms(it)} ms" } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = s.average?.let { if (it < 100) Look.Good else if (it < 200) Look.Warn else Look.Bad } ?: RedesColors.Muted)
+    }
+
+// ——— Celular ———
+
+private val simColors = listOf(NearColor, Look.Blue, UpColor)
+
+@Composable private fun CellPart(state: RedesState, actions: AppActions, sub: Int, now: Long, onSub: (Int) -> Unit) = Card {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PillTabs(listOf(stringResource(R.string.l_signal), stringResource(R.string.latency)), sub, onSelect = onSub)
+        if (sub == 1) return@Column LatencyPart(state, now, gateway = false)
+        when {
+            !state.canPhone -> PhonePermission(state, actions)
+            state.sims.isEmpty() -> Text(stringResource(R.string.no_sim), color = RedesColors.Muted)
+            else -> {
+                val range = Chart.dbm(state.cellSignal.map { it.dbm })
+                LineChart(state.sims.mapIndexed { i, sim ->
+                    Chart.points(state.cellSignal.filter { it.slot == sim.slot }.map { it.at to it.dbm.toDouble() }, now, WINDOW, range) to simColors[i % simColors.size]
+                }, range, "dBm", fill = true)
+                state.sims.forEachIndexed { i, sim ->
+                    if (i > 0) Divider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(simColors[i % simColors.size]))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(sim.carrier.ifBlank { stringResource(R.string.sim_n, sim.slot) }, style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
+                            Text(sim.tech.label, style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            val level = sim.level
+                            Text(sim.dbm?.let { "$it dBm" } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                color = level?.let(::levelTone) ?: RedesColors.Muted)
+                            level?.let { Text(stringResource(levelName(it)), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ——— Plano de planta ———
+
+/** The places measured, strongest first, each with its bar; where the signal is weak, what to do. */
+@Composable private fun PlacesPart(state: RedesState, zone: ZoneId, onAdd: () -> Unit) = Card {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.places.isEmpty()) {
+            Icon(Icons.Outlined.Layers, null, Modifier.size(40.dp).align(Alignment.CenterHorizontally), tint = Look.Blue)
+            Text(stringResource(R.string.places_empty), Modifier.fillMaxWidth(), color = RedesColors.Muted, textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MainButton(stringResource(R.string.add_place), onClick = onAdd) }
+            return@Column
+        }
+        state.places.forEachIndexed { i, p ->
+            if (i > 0) Divider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(p.name, style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
+                    Text(listOf(p.ssid, p.band, DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(p.at).atZone(zone)))
+                        .filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted)
+                    Bar(Radio.quality(p.dbm) / 100f, levelTone(p.level))
+                }
+                Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
+                    Text("${p.dbm} dBm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = levelTone(p.level))
+                    Text(stringResource(levelName(p.level)), style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted)
+                }
+                IconButton({ state.removePlace(p.name) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_place, p.name), tint = RedesColors.Muted) }
+            }
+        }
+        val weak = state.places.filter { it.level == SignalLevel.WEAK || it.level == SignalLevel.POOR }
+        if (weak.isNotEmpty()) Text(stringResource(R.string.places_weak, weak.joinToString(", ") { it.name }), style = MaterialTheme.typography.bodyMedium, color = Look.Warn)
+    }
+}
+
+@Composable private fun Bar(f: Float, color: Color) {
+    val track = RedesColors.Chip
+    Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+        drawRoundRect(color, Offset.Zero, Size(size.width * f.coerceIn(0f, 1f), size.height), CornerRadius(size.height / 2))
+    }
+}
+
+/** «Agregar lugar»: a name for where you are; the Wi‑Fi's signal now is kept under it. */
+@Composable private fun AddPlace(state: RedesState, onDone: (Boolean) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val w = state.status.wifi
+    AlertDialog({ onDone(false) }, title = { Text(stringResource(R.string.add_place)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (w == null) stringResource(R.string.place_no_wifi) else stringResource(R.string.place_hint, w.dbm, w.ssid ?: stringResource(R.string.wifi_hidden_name)))
+                if (w != null) OutlinedTextField(name, { name = it.take(Places.NAME_MAX) }, label = { Text(stringResource(R.string.place_name)) }, singleLine = true)
+            }
+        },
+        confirmButton = { if (w != null) TextButton({ onDone(state.addPlace(name)) }, enabled = Places.clean(name) != null) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton({ onDone(false) }) { Text(stringResource(R.string.cancel)) } })
+}
 
 private fun ms(v: Double) = if (v < 10) String.format(Locale.ROOT, "%.1f", v).replace('.', ',') else v.toInt().toString()
 
 /** «Roaming de punto de acceso»: each change of access point of your own Wi‑Fi, newest first. */
 @Composable private fun RoamingCard(state: RedesState, actions: AppActions, zone: ZoneId) {
-    Caption(stringResource(R.string.roaming))
-    Group {
+    SectionTitle(stringResource(R.string.roaming))
+    Card {
         if (state.roams.isEmpty()) {
-            Text(stringResource(R.string.roaming_empty), Modifier.padding(20.dp), color = RedesColors.Muted)
+            Text(stringResource(R.string.roaming_empty), Modifier.fillMaxWidth().padding(24.dp), color = RedesColors.Muted, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (!state.canName) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.roaming_needs_permission), color = RedesColors.Muted, fontSize = 13.sp)
@@ -147,7 +377,7 @@ private fun ms(v: Double) = if (v < 10) String.format(Locale.ROOT, "%.1f", v).re
     }
 
 /** A line chart of a few series on [range] with its grid and labels; a null point breaks the line (a lost ping). */
-@Composable fun LineChart(series: List<Pair<List<ChartPoint>, Color>>, range: ChartRange, unit: String, modifier: Modifier = Modifier) {
+@Composable fun LineChart(series: List<Pair<List<ChartPoint>, Color>>, range: ChartRange, unit: String, modifier: Modifier = Modifier, fill: Boolean = false) {
     val measurer = rememberTextMeasurer()
     val label = TextStyle(color = RedesColors.Muted, fontSize = 11.sp)
     val grid = RedesColors.Chip
@@ -170,6 +400,19 @@ private fun ms(v: Double) = if (v < 10) String.format(Locale.ROOT, "%.1f", v).re
                 val px = left + p.x * (size.width - left)
                 if (open) path.lineTo(px, y(py)) else path.moveTo(px, y(py))
                 open = true
+            }
+            if (fill) {
+                // The area under each run of points, fading down.
+                val area = Path(); var first: Float? = null; var lastX = 0f
+                fun close() { first?.let { f -> area.lineTo(lastX, bottom); area.lineTo(f, bottom); area.close() }; first = null }
+                points.forEach { p ->
+                    val py = p.y ?: return@forEach close()
+                    val px = left + p.x * (size.width - left)
+                    if (first == null) { area.moveTo(px, bottom); area.lineTo(px, y(py)); first = px } else area.lineTo(px, y(py))
+                    lastX = px
+                }
+                close()
+                drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.02f)), top, bottom))
             }
             drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             points.lastOrNull { it.y != null }?.let { p -> drawCircle(color, 4.dp.toPx(), Offset(left + p.x * (size.width - left), y(p.y!!))) }

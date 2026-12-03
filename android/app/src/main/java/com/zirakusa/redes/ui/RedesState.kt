@@ -16,6 +16,9 @@ import com.zirakusa.redes.data.LatencyMeter
 import com.zirakusa.redes.data.Reach
 import com.zirakusa.redes.data.Roaming
 import com.zirakusa.redes.data.Sample
+import com.zirakusa.redes.data.SimSample
+import com.zirakusa.redes.data.CellLog
+import com.zirakusa.redes.data.Places
 import com.zirakusa.redes.data.SignalLog
 import com.zirakusa.redes.data.Busy
 import com.zirakusa.redes.data.Channels
@@ -54,6 +57,12 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     /** «Señal»: the readings of the last 5 minutes, the latency ones, and the access point changes. */
     var signal by mutableStateOf(emptyList<Sample>()); private set
+    /** Each SIM's signal over the last minutes («Señal › Celular»). */
+    var cellSignal by mutableStateOf(emptyList<SimSample>()); private set
+    private val cellLog = CellLog()
+    private val placeBook = Places(kv)
+    /** «Plano de planta»: the places measured, strongest first. */
+    var places by mutableStateOf(placeBook.list()); private set
     var roams by mutableStateOf(roaming.list()); private set
     var gatewayPings by mutableStateOf(meter?.log?.gateway?.list().orEmpty()); private set
     var internetPings by mutableStateOf(meter?.log?.internet?.list().orEmpty()); private set
@@ -108,6 +117,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         val now = clock()
         signalLog.add(now, status.wifi)
         signal = signalLog.recent(now, SIGNAL_WINDOW)
+        cellLog.add(now, sims); cellSignal = cellLog.recent(now, SIGNAL_WINDOW)
         if (roaming.observe(status.wifi, now) != null) roams = roaming.list()
     }
 
@@ -119,6 +129,10 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     /** The time on the state's clock (the screens draw the charts up to it). */
     fun now() = clock()
+
+    /** «Agregar lugar»: the Wi‑Fi's signal here, under [name]; false when there is no name or no Wi‑Fi. */
+    fun addPlace(name: String): Boolean = (placeBook.add(name, status.wifi, clock()) != null).also { places = placeBook.list() }
+    fun removePlace(name: String) { placeBook.remove(name); places = placeBook.list() }
 
     fun clearRoaming() { roaming.clear(); roams = emptyList() }
 
