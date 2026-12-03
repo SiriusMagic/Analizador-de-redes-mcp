@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.IntentFilter
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -27,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.zirakusa.redes.data.SharedValues
 import com.zirakusa.redes.mcp.McpMode
 import com.zirakusa.redes.ui.AppActions
+import com.zirakusa.redes.data.SurveyStore
 import com.zirakusa.redes.ui.Page
 import com.zirakusa.redes.ui.RedesApp
 import com.zirakusa.redes.ui.RedesState
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
     private val allow = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions(); phone.scan(); state.refresh() }
     private val askPhone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { state.phoneAsked = !it; permissions(); state.refresh() }
     private val askBle = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permissions() }
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { state.cameraAsked = !it; permissions() }
+    private lateinit var motion: Motion
     private lateinit var ble: Ble
     private val scans = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = state.refresh() }
 
@@ -58,8 +62,10 @@ class MainActivity : ComponentActivity() {
         val values = SharedValues(this)
         val runner = Tests.runner(values)
         ble = Ble(this)
+        motion = Motion(this)
         state = RedesState(values, runner, phone::status, phone::lastScan, launch = { block -> lifecycleScope.launch { block() } }, cells = phone::sims,
-            signalLog = Live.signal, roaming = Live.roaming(values), meter = Live.latency, reach = Local, model = phone.model())
+            signalLog = Live.signal, roaming = Live.roaming(values), meter = Live.latency, reach = Local, model = phone.model(),
+            surveyStore = SurveyStore(java.io.File(filesDir, "surveys")))
         runner.listener = { p, v, f -> runOnUiThread { state.progress(p, v, f) } }
         McpMode.onChanged = { state.reload() }
         McpMode.load(this)
@@ -68,20 +74,24 @@ class MainActivity : ComponentActivity() {
             allowPhone = { askPhone.launch(Manifest.permission.READ_PHONE_STATE) },
             appSettings = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
             allowBle = { askBle.launch(ble.permission) },
-            bleStart = { state.bleClear(); ble.start { d -> runOnUiThread { state.bleSeen(d) } } }, bleStop = { ble.stop() })
+            bleStart = { state.bleClear(); ble.start { d -> runOnUiThread { state.bleSeen(d) } } }, bleStop = { ble.stop() },
+            allowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
+            startMotion = { heading, step -> motion.start(heading, step) }, stopMotion = { motion.stop() },
+            shareSurvey = { SurveyShare.share(this, it) })
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is shown.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) {
             state.refresh(); state.bleState = ble.state()
             if ((state.tab == Tab.SIGNAL || state.tab == Tab.SPEED) && state.page == Page.MAIN) launch { state.measureLatency() }
-            delay(2_000)
+            // While exploring, every second: each step notes the signal of that moment.
+            delay(if (state.page == Page.SURVEY) 1_000 else 2_000)
         } } }
         setContent {
             RedesTheme(state.themeMode, state.accent) {
                 val light = RedesColors.isLight
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
                 BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
-                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY -> state.page = Page.MAIN
+                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY -> state.page = Page.MAIN
                         Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)
@@ -94,7 +104,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { unregisterReceiver(scans); super.onDestroy() }
 
     private fun permissions() {
-        state.canName = phone.canName(); state.canScan = phone.canScan(); state.canPhone = phone.canPhone(); state.bleState = ble.state()
+        state.canName = phone.canName(); state.canScan = phone.canScan(); state.canPhone = phone.canPhone()
+        state.canCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; state.bleState = ble.state()
     }
 
     private fun askWifi() = allow.launch(buildList {

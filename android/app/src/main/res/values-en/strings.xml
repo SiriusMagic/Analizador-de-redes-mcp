@@ -190,7 +190,6 @@
     <string name="performance_go">Go to Speed</string>
     <string name="gateway">Network gateway</string>
     <string name="loss_jitter">Packet loss: %1$d %%   Jitter: %2$s ms</string>
-    <string name="places_empty">Measure the signal in each room: go there and tap «Add place». You will see where the Wi‑Fi reaches well.</string>
     <string name="places_weak">Weak signal in %1$s: move the router closer or add a repeater.</string>
     <string name="remove_place">Remove %1$s</string>
     <string name="place_no_wifi">Connect to a Wi‑Fi to measure a place.</string>
@@ -201,4 +200,30 @@
         <item quantity="one">%1$d test on this network · %2$s</item>
         <item quantity="other">%1$d tests on this network · the last, %2$s</item>
     </plurals>
+    <string name="create_survey">Create new survey</string>
+    <string name="surveys_empty">Walk around the house with the phone and see where the Wi‑Fi reaches well. The route comes from your steps and the compass; the camera only shows where you go and nothing from it is kept.</string>
+    <string name="survey_title">Survey</string>
+    <string name="survey_name">Survey %1$d</string>
+    <plurals name="survey_steps">
+        <item quantity="one">%1$d step · %2$d m</item>
+        <item quantity="other">%1$d steps · %2$d m</item>
+    </plurals>
+    <string name="survey_done">Done</string>
+    <string name="survey_hint">Walk slowly holding the phone in front of you. Each step notes the Wi‑Fi signal where you are.</string>
+    <string name="survey_no_wifi">You are not connected to a Wi‑Fi: connect to measure its signal.</string>
+    <string name="low_light">Low light: the camera can barely see. The signal is still measured.</string>
+    <string name="survey_discard_title">Keep the survey?</string>
+    <string name="survey_discard">Discard</string>
+    <string name="survey_delete">Delete</string>
+    <string name="survey_delete_title">Delete “%1$s”?</string>
+    <string name="survey_share">Share</string>
+    <string name="survey_share_text">%1$s (%2$s): average %3$s dBm, best %4$s dBm, worst %5$s dBm, walk of %6$s m. Measured with Redes.</string>
+    <string name="survey_summary">%1$s m · average %2$s dBm</string>
+    <string name="camera_title">Use the camera</string>
+    <string name="camera_why">The camera shows where you walk while you see the signal on top. Images are not kept and never leave the phone. You can survey without it: you will see only the map.</string>
+    <string name="camera_denied">The camera is blocked for Redes. Turn it on in the app settings, or continue without the camera.</string>
+    <string name="allow_camera">Allow camera</string>
+    <string name="without_camera">Continue without camera</string>
+    <string name="no_wifi_short">No Wi‑Fi</string>
+    <string name="places_title">Measured places</string>
 </resources>

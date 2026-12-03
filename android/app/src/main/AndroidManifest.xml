@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
     <!-- 4G or 5G on mobile data, and each SIM's carrier, kind and signal. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- «Plano de planta › Crear nueva exploración»: only to show what is in front of you while you walk; no picture is kept. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- «Descubrir › Bluetooth»: listens to Bluetooth LE adverts nearby while the page is open; never for location. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
@@ -87,5 +90,9 @@
             android:exported="true" android:permission="com.zirakusa.family.permission.SUMMARY" />
         <provider android:name=".mcp.HubLinkProvider" android:authorities="${applicationId}.hublink"
             android:exported="true" android:permission="com.zirakusa.gatewayhub.permission.LINK" />
+        <provider android:name=".SurveyFiles" android:authorities="${applicationId}.surveys" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/survey_paths" />
+        </provider>
     </application>
 </manifest>
