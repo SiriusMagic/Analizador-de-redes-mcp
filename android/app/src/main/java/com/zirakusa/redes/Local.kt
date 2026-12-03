@@ -4,6 +4,8 @@ import com.zirakusa.redes.data.Lan
 import com.zirakusa.redes.data.Pinger
 import com.zirakusa.redes.data.Reach
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.net.ConnectException
 import java.net.InetAddress
@@ -30,10 +32,20 @@ object Local : Pinger, Reach {
         } catch (_: Exception) { null }
     }
 
-    /** The router: its DNS port (routers answer there), then its web page. */
-    override suspend fun gateway(address: String): Double? = withContext(Dispatchers.IO) {
-        val a = address(address) ?: return@withContext null
-        knock(a, 53, 1_000) ?: knock(a, 80, 500)
+    /** The router: its DNS port (routers answer there) and its web page at the same time; DNS's time when both answer. */
+    override suspend fun gateway(address: String): Double? {
+        val a = address(address) ?: return null
+        return either({ knock(a, 53, 1_000) }, { knock(a, 80, 1_000) })
+    }
+
+    /**
+     * Two knocks at once: [first]'s time when it answers, else [second]'s. Waits for [first] only while [second] has
+     * nothing; a knock already answered is never waited for again.
+     */
+    internal suspend fun either(first: () -> Double?, second: () -> Double?): Double? = coroutineScope {
+        val a = async(Dispatchers.IO) { first() }
+        val b = async(Dispatchers.IO) { second() }
+        a.await() ?: b.await()
     }
 
     /** «Internet» is Cloudflare's speed server. */

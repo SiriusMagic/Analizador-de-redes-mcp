@@ -27,7 +27,10 @@ import com.zirakusa.redes.data.Role
 import com.zirakusa.redes.data.Roaming
 import com.zirakusa.redes.data.SignalLog
 import com.zirakusa.redes.data.Status
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -149,6 +152,31 @@ class SignalTest {
         asked.clear(); meter.once(Nets.wifi, speedTestRunning = true, saver = false, hosts = listOf("x.com"))
         assertTrue(asked.isEmpty())                                                               // never during a speed test
         meter.log.keep(listOf("nada.ec")); assertEquals(setOf("nada.ec"), meter.log.hostPings().keys); assertTrue(meter.log.addresses().isEmpty())
+    }
+
+    /** All at once, each on its own: a slow answer (Cloudflare) is not asked twice, the router goes on; each reading shows at once. */
+    @Test fun meterKnocksEachTargetOnItsOwn() = runBlocking {
+        val slow = CompletableDeferred<Double?>()
+        val asked = mutableListOf<String>()
+        val pinger = object : Pinger {
+            override suspend fun gateway(address: String): Double? { asked += "router"; return 2.0 }
+            override suspend fun internet(): Double? { asked += "internet"; return slow.await() }
+            override suspend fun host(name: String): HostAnswer { asked += name; return HostAnswer("172.66.0.227", 50.0) }
+        }
+        val meter = LatencyMeter(pinger, LatencyLog(), clock = { 5L })
+        var shown = 0
+        val first = launch { meter.once(Nets.wifi, false, false, listOf("x.com")) { shown++ } }
+        repeat(10) { yield() }                                                                     // let the knocks start and the quick ones answer
+        assertEquals(setOf("router", "internet", "x.com"), asked.toSet())
+        assertEquals(1, meter.log.gateway.size); assertEquals(1, meter.log.hostPings()["x.com"]!!.size)
+        assertEquals(2, shown)                                                                     // router and x.com, without waiting
+        assertTrue(meter.inFlight(LatencyMeter.INTERNET)); assertTrue(meter.busy)
+        asked.clear()
+        assertTrue(meter.once(Nets.wifi, false, false, listOf("x.com")))                           // the next tick: Internet still waiting
+        assertEquals(listOf("router", "x.com"), asked)
+        assertEquals(2, meter.log.gateway.size); assertEquals(0, meter.log.internet.size)
+        slow.complete(31.0); first.join()
+        assertEquals(31.0, meter.log.internet.last()!!.ms!!, 0.0); assertEquals(3, shown); assertFalse(meter.busy)   // Internet shown when it came
     }
 
     @Test fun localNetworkMaths() {

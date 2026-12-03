@@ -56,33 +56,51 @@ class LatencyLog(private val capacity: Int = 90) {
 }
 
 /**
- * Takes latency readings, one round at a time (a second call while one runs does nothing). The router is only knocked
- * when it is a local address; Internet is skipped while a speed test runs (it would spoil both) and, on mobile data with
- * «Ahorro de datos», asked only every fifth round.
+ * Takes latency readings. The router, Internet and the typed hosts are knocked all at once, each on its own: one still
+ * waiting for its answer (Cloudflare can take 3 s) is not asked again, and the others go on at their own pace. The router
+ * is only knocked when it is a local address; Internet and the hosts are skipped while a speed test runs (it would spoil
+ * both) and, on mobile data with «Ahorro de datos», asked only every fifth round.
  */
 class LatencyMeter(private val pinger: Pinger, val log: LatencyLog, private val clock: () -> Long = System::currentTimeMillis) {
-    @Volatile var busy = false; private set
+    private val flying = HashSet<String>()
     private var round = 0
 
-    /** One round; [hosts]: the typed hosts of «Latencia de red» (only while that page is open), knocked all at once with Internet. */
-    suspend fun once(status: Status, speedTestRunning: Boolean, saver: Boolean, hosts: List<String> = emptyList()): Boolean {
-        synchronized(this) { if (busy) return false; busy = true }
-        try {
-            if (status.link == Link.NONE) return false
-            val n = round++
-            if (Lan.isLocal(status.gateway)) log.gateway.add(Ping(clock(), pinger.gateway(status.gateway)))
+    /** Something is still waiting for its answer. */
+    val busy: Boolean get() = synchronized(flying) { flying.isNotEmpty() }
+
+    /** Whether [key] («gateway», «internet» or a host) is waiting for its answer now. */
+    fun inFlight(key: String) = synchronized(flying) { key in flying }
+
+    private fun take(key: String) = synchronized(flying) { flying.add(key) }
+    private fun done(key: String) = synchronized(flying) { flying.remove(key) }
+
+    /**
+     * One round: every target not already waiting is knocked at the same time; [onEach] runs after each reading is noted
+     * (the screen shows it right away). [hosts]: the typed hosts of «Latencia de red» (only while that page is open).
+     * False when nothing could start (no connection, or all still waiting).
+     */
+    suspend fun once(status: Status, speedTestRunning: Boolean, saver: Boolean, hosts: List<String> = emptyList(), onEach: () -> Unit = {}): Boolean {
+        if (status.link == Link.NONE) return false
+        val n = synchronized(flying) { round++ }
+        val jobs = buildList<Pair<String, suspend () -> Unit>> {
+            if (Lan.isLocal(status.gateway)) add(GATEWAY to { log.gateway.add(Ping(clock(), pinger.gateway(status.gateway))) })
             if (internetDue(n, status.metered, saver) && !speedTestRunning) {
-                coroutineScope {
-                    val typed = hosts.filterNot(Hosts::fixed).distinct().take(Hosts.MAX).map { h -> async { h to pinger.host(h) } }
-                    log.internet.add(Ping(clock(), pinger.internet()))
-                    typed.awaitAll().forEach { (h, a) -> log.host(h).add(Ping(clock(), a.ms)); a.address?.let { log.note(h, it) } }
+                add(INTERNET to { log.internet.add(Ping(clock(), pinger.internet())) })
+                hosts.filterNot(Hosts::fixed).distinct().take(Hosts.MAX).forEach { h ->
+                    add(h to { val a = pinger.host(h); log.host(h).add(Ping(clock(), a.ms)); a.address?.let { log.note(h, it) } })
                 }
             }
-            return true
-        } finally { busy = false }
+        }.filter { (key, _) -> take(key) }
+        if (jobs.isEmpty()) return false
+        coroutineScope {
+            jobs.map { (key, knock) -> async { try { knock() } finally { done(key) }; onEach() } }.awaitAll()
+        }
+        return true
     }
 
     companion object {
+        const val GATEWAY = "@gateway"
+        const val INTERNET = "@internet"
         fun internetDue(round: Int, metered: Boolean, saver: Boolean) = !(metered && saver) || round % 5 == 0
     }
 }

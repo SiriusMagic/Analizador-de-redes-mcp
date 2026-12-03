@@ -162,11 +162,12 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         if (roaming.observe(status.wifi, now) != null) roams = roaming.list()
     }
 
-    /** One latency round (router and Internet; the typed hosts too while «Latencia de red» is open). */
+    /** One latency round, all at once (router and Internet; the typed hosts too while «Latencia de red» is open). */
     suspend fun measureLatency() {
         val m = meter ?: return
         val typed = if (page == Page.LATENCY) hosts.filterNot(Hosts::fixed) else emptyList()
-        if (m.once(status, runner.running, settings.saver, typed)) {
+        // Each answer shows as soon as it comes: the router does not wait for Cloudflare or the hosts.
+        m.once(status, runner.running, settings.saver, typed) {
             gatewayPings = m.log.gateway.list(); internetPings = m.log.internet.list()
             hostPings = m.log.hostPings(); hostAddresses = m.log.addresses()
         }
