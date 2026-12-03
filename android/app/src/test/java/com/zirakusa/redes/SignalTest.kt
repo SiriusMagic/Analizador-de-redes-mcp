@@ -11,6 +11,9 @@ import com.zirakusa.redes.data.HistoryView
 import com.zirakusa.redes.data.Lan
 import com.zirakusa.redes.data.LatencyLog
 import com.zirakusa.redes.data.LatencyMeter
+import com.zirakusa.redes.data.HostAnswer
+import com.zirakusa.redes.data.Hosts
+import com.zirakusa.redes.data.LatencyHosts
 import com.zirakusa.redes.data.LatencyStats
 import com.zirakusa.redes.data.Link
 import com.zirakusa.redes.data.MapValues
@@ -105,6 +108,47 @@ class SignalTest {
         assertFalse(meter.once(Status(Link.NONE), false, false))
         assertTrue(LatencyMeter.internetDue(3, metered = false, saver = true)); assertFalse(LatencyMeter.internetDue(3, metered = true, saver = true))
         assertTrue(LatencyMeter.internetDue(5, metered = true, saver = true)); assertTrue(LatencyMeter.internetDue(3, metered = true, saver = false))
+    }
+
+    /** «Latencia de red»: what may be typed, the fixed rows, adding, removing, moving and the saved order. */
+    @Test fun latencyHosts() {
+        assertEquals("www.google.com", Hosts.clean("  https://www.Google.com/search?q=1 "))
+        assertEquals("x.com", Hosts.clean("x.com:443")); assertEquals("2800:3f0:4003:c00::8b", Hosts.clean("[2800:3f0:4003:c00::8b]:443"))
+        assertEquals("172.66.0.227", Hosts.clean("172.66.0.227")); assertEquals("192.168.1.50", Hosts.clean("192.168.1.50"))
+        assertEquals("2a03:2880:f36d:1:face:b00c:0:25de", Hosts.clean("2a03:2880:f36d:1:face:b00c:0:25de"))
+        listOf("", "localhost", "no es un host", "1.2.3", "999.1.1.1", "-a.com", "a..com", "ñandú.ec", "1::2::3", "x".repeat(64) + ".com", "fe80::1%wlan0")
+            .forEach { assertNull(it, Hosts.clean(it)) }
+        assertEquals(Hosts.DEFAULT, Hosts.read(null)); assertEquals(Hosts.DEFAULT, Hosts.read("basura con espacios\n@otro"))
+        assertEquals(listOf("x.com", Hosts.CLOUDFLARE, Hosts.PORTAL), Hosts.read("x.com\n${Hosts.CLOUDFLARE}\nx.com\n${Hosts.PORTAL}"))
+        var l = Hosts.DEFAULT
+        Hosts.add(l, "https://x.com/").let { (r, next) -> assertEquals(Hosts.Added.ADDED, r); l = next }
+        assertEquals(listOf("x.com", Hosts.PORTAL, Hosts.CLOUDFLARE), l)
+        assertEquals(Hosts.Added.REPEATED, Hosts.add(l, "X.COM").first); assertEquals(Hosts.Added.INVALID, Hosts.add(l, "hola").first)
+        (1..7).forEach { l = Hosts.add(l, "h$it.ec").second }
+        assertEquals(Hosts.Added.FULL, Hosts.add(l, "otro.ec").first)
+        assertEquals(l, Hosts.remove(l, Hosts.PORTAL)); assertFalse("h3.ec" in Hosts.remove(l, "h3.ec"))
+        val moved = Hosts.move(listOf("a.ec", Hosts.PORTAL, Hosts.CLOUDFLARE), 0, 2)
+        assertEquals(listOf(Hosts.PORTAL, Hosts.CLOUDFLARE, "a.ec"), moved)
+        assertEquals(moved, Hosts.move(moved, 5, 0)); assertEquals(moved, Hosts.move(moved, 2, 9))
+        assertEquals(listOf(Hosts.PORTAL, "a.ec", Hosts.CLOUDFLARE), Hosts.move(moved, 2, 1))
+        val kv = MapValues(); LatencyHosts(kv).save(listOf(Hosts.CLOUDFLARE, "x.com")); assertEquals(listOf(Hosts.CLOUDFLARE, "x.com", Hosts.PORTAL), LatencyHosts(kv).list())
+    }
+
+    @Test fun meterKnocksTypedHostsWithInternet() = runBlocking {
+        val asked = mutableListOf<String>()
+        val pinger = object : Pinger {
+            override suspend fun gateway(address: String) = 2.0
+            override suspend fun internet() = 30.0
+            override suspend fun host(name: String): HostAnswer { synchronized(asked) { asked += name }; return HostAnswer(if (name == "x.com") "172.66.0.227" else null, if (name == "x.com") 58.0 else null) }
+        }
+        val meter = LatencyMeter(pinger, LatencyLog(), clock = { 5L })
+        meter.once(Nets.wifi, false, false, listOf(Hosts.PORTAL, "x.com", "nada.ec", "x.com"))
+        assertEquals(setOf("x.com", "nada.ec"), asked.toSet()); assertEquals(2, asked.size)          // the fixed rows are not hosts; once each
+        assertEquals(58.0, meter.log.hostPings()["x.com"]!!.single().ms!!, 0.0); assertNull(meter.log.hostPings()["nada.ec"]!!.single().ms)
+        assertEquals(mapOf("x.com" to "172.66.0.227"), meter.log.addresses())
+        asked.clear(); meter.once(Nets.wifi, speedTestRunning = true, saver = false, hosts = listOf("x.com"))
+        assertTrue(asked.isEmpty())                                                               // never during a speed test
+        meter.log.keep(listOf("nada.ec")); assertEquals(setOf("nada.ec"), meter.log.hostPings().keys); assertTrue(meter.log.addresses().isEmpty())
     }
 
     @Test fun localNetworkMaths() {

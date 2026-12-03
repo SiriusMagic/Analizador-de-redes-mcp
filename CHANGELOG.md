@@ -1,3 +1,16 @@
+# Redes 0.7.0
+
+- **Latencia de red, su propia página:** tocar la tarjeta mide al momento y la abre. Cada fila (Portal, Cloudflare y los
+  hosts que agregues) con su dirección, una línea de las últimas respuestas y los ms en color; se mide cada segundo
+  mientras está abierta. El menú ⋮ trae **Agregar nuevo** (escribe un nombre como `x.com` o una IP; «Guardar» solo cuando
+  es válido) y **Editar lista** (⊖ quita un host, ≡ arrastra para ordenar, «Hecho»; Portal y Cloudflare siempre quedan).
+  Hasta 8 hosts. A cada uno se le da un toque TCP sin datos (`HostKnock`); solo la persona los agrega, la IA solo los lee
+  (`network_latency` ahora incluye `hosts`).
+- **La prueba de velocidad en una hoja** («Probando velocidad de Internet…»): el camino Internet ┄ teléfono con ↓ y ↑,
+  latencia y fluctuación, la fase («Descargar» en celeste, «Subir» en morado), la velocidad en grande y su gráfico
+  escalonado en vivo, y el servidor abajo. ✕ detiene la prueba (sin guardar); si la pidió la IA, solo oculta la hoja.
+- **Se quitó la pestaña «Red»:** repetía lo que ya muestran Velocidad, Señal y Descubrir.
+
 # Redes 0.6.0
 
 - **Velocidad, nueva pantalla de inicio** (se abre en ella): perfil (abre Ajustes) y «Redes» con el Wi‑Fi en verde;

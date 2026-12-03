@@ -20,7 +20,7 @@ object Local : Pinger, Reach {
         Lan.parts(ip)?.takeIf { Lan.isLocal(ip) }?.let { p -> InetAddress.getByAddress(ByteArray(4) { p[it].toByte() }) }
 
     /** ms until the device answered (open or refused), or null (no answer within [timeout]). */
-    private fun knock(a: InetAddress, port: Int, timeout: Int): Double? {
+    internal fun knock(a: InetAddress, port: Int, timeout: Int): Double? {
         val start = System.nanoTime()
         return try {
             Socket().use { it.connect(InetSocketAddress(a, port), timeout) }
@@ -36,8 +36,11 @@ object Local : Pinger, Reach {
         knock(a, 53, 1_000) ?: knock(a, 80, 500)
     }
 
-    /** «Internet» is only Cloudflare's speed server. */
+    /** «Internet» is Cloudflare's speed server. */
     override suspend fun internet(): Double? = Cloudflare.latency()
+
+    /** A host the person typed in «Latencia de red» ([HostKnock]: the only knock outside the local network). */
+    override suspend fun host(name: String) = HostKnock.answer(name)
 
     override suspend fun alive(ip: String): Boolean = withContext(Dispatchers.IO) {
         val a = address(ip) ?: return@withContext false

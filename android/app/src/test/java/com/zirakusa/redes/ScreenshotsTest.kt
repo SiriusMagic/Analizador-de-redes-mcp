@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import com.zirakusa.redes.data.AccessPoint
 import com.zirakusa.redes.data.ApInfo
 import com.zirakusa.redes.data.CellTech
@@ -17,12 +18,19 @@ import com.zirakusa.redes.data.Status
 import com.zirakusa.redes.data.WifiNow
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.zirakusa.redes.data.BleDevice
 import com.zirakusa.redes.data.History
+import com.zirakusa.redes.data.HostAnswer
+import com.zirakusa.redes.data.Hosts
+import com.zirakusa.redes.data.LatencyHosts
 import com.zirakusa.redes.data.LatencyLog
 import com.zirakusa.redes.data.LatencyMeter
 import com.zirakusa.redes.data.Pinger
@@ -35,6 +43,7 @@ import com.zirakusa.redes.data.Result
 import com.zirakusa.redes.data.Runner
 import com.zirakusa.redes.data.Settings
 import com.zirakusa.redes.ui.Page
+import com.zirakusa.redes.ui.Tab
 import com.zirakusa.redes.ui.RedesApp
 import com.zirakusa.redes.ui.RedesState
 import com.zirakusa.redes.ui.theme.RedesTheme
@@ -47,7 +56,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Every screen, painted: Red, Velocidad (running and done), Wi‑Fi cercanas (with and without permission) and Ajustes. */
+/** Every screen, painted: Velocidad (with the test's sheet), Latencia de red, Wi‑Fi cercanas (with and without permission) and Ajustes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "es-w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -218,6 +227,53 @@ class ScreenshotsTest {
         compose.onNodeWithText("¿Eliminar «Exploración 1»?").assertExists()
     }
 
+    /** «Latencia de red» like the owner's screenshots: a tap on the card measures now; ⋮ adds a host or edits the list. */
+    @Test fun latencyPage() {
+        val t = 1_763_700_000_000L
+        var n = 0
+        val pinger = object : Pinger {
+            override suspend fun gateway(address: String) = 2.0 + (n++ % 4)
+            override suspend fun internet() = 39.0 + (n % 5)
+            override suspend fun host(name: String) = HostAnswer("172.66.0.227", 58.0 + (n % 7) * 9)
+        }
+        val meter = LatencyMeter(pinger, LatencyLog()) { t }
+        val status = Nets.wifi.copy(gateway = "192.168.1.1")
+        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { status }, { emptyList() }, meter = meter,
+            launch = { block -> runBlocking { block() } }, clock = { t })
+        state.refresh()
+        compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
+        compose.onNodeWithText("Latencia de red").performScrollTo().performClick()                // opens and measures right away
+        assertEquals(Page.LATENCY, state.page); assertEquals(1, state.gatewayPings.size)
+        compose.onNodeWithText("192.168.1.1").assertExists(); compose.onNodeWithText("speed.cloudflare.com").assertExists()
+        compose.onNodeWithContentDescription("Más opciones").performClick()
+        compose.onNodeWithText("Agregar nuevo").assertExists(); compose.onNodeWithText("Editar lista").assertExists()
+        shot("latency-menu")
+        compose.onNodeWithText("Agregar nuevo").performClick()
+        compose.onNodeWithText("Agregar nuevo host").assertExists()
+        compose.onNodeWithText("Guardar").assertIsNotEnabled()
+        compose.onNodeWithText("Nombre del host").performTextInput("no es un host")
+        compose.onNodeWithText("Escribe un nombre como ejemplo.com o una dirección IP.").assertExists()
+        compose.onNodeWithText("no es un host").performTextClearance()
+        compose.onNodeWithText("Nombre del host").performTextInput("https://X.com/home")
+        shot("latency-add")
+        compose.onNodeWithText("Guardar").performClick()
+        compose.onNodeWithText("Agregar nuevo host").assertDoesNotExist()
+        assertEquals(listOf("x.com", Hosts.PORTAL, Hosts.CLOUDFLARE), state.hosts)
+        repeat(12) { runBlocking { state.measureLatency() } }
+        compose.onNodeWithText("x.com").assertExists(); compose.onNodeWithText("172.66.0.227").assertExists()
+        shot("latency")
+        compose.onNodeWithContentDescription("Más opciones").performClick()
+        compose.onNodeWithText("Editar lista").performClick()
+        compose.onNodeWithText("Hecho").assertExists()
+        compose.onNodeWithContentDescription("Quitar Portal").assertDoesNotExist()             // the router and Cloudflare always stay
+        shot("latency-edit")
+        compose.onNodeWithContentDescription("Quitar x.com").performClick()
+        compose.onNodeWithText("x.com").assertDoesNotExist()
+        compose.onNodeWithText("Hecho").performClick()
+        compose.onNodeWithContentDescription("Más opciones").assertExists()
+        assertEquals(listOf(Hosts.PORTAL, Hosts.CLOUDFLARE), LatencyHosts(values).list())
+    }
+
     private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }
 
     @Test fun allScreens() {
@@ -228,13 +284,24 @@ class ScreenshotsTest {
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
         compose.onNodeWithText("Iniciar prueba de velocidad").assertExists(); compose.onNodeWithText("Detección automática de servidor").assertExists()
         shot("speed-home")
-        tab("Red")
-        compose.onNodeWithText("Casa").assertExists(); compose.onNodeWithText("192.168.1.23").assertExists()
-        shot("network")
-        tab("Velocidad")
-        state.progress(Phase.DOWNLOAD, 187.0, 0.6f)
-        compose.onNodeWithText("Mbps · Descarga").assertExists()
+        // «Red» is gone: it repeated what Señal and Descubrir already show.
+        compose.onAllNodes(hasText("Red") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(0)
+        assertEquals(4, Tab.entries.size)
+        // The test's sheet (like the owner's screenshots): pings, then the download's chart, then the upload with ↓ kept.
+        state.progress(Phase.PING, 0.0, 0f)
+        compose.onNodeWithText("Probando velocidad de Internet…").assertExists()
+        listOf(40.0, 21.0, 19.0, 24.0, 20.0).forEachIndexed { i, ms -> state.progress(Phase.PING, ms, (i + 1) / 11f) }
+        state.progress(Phase.PING, 21.0, 1f)
+        compose.onNodeWithText("Latencia 21 ms").assertExists(); compose.onNodeWithText("Fluctuación 4 ms").assertExists()
+        listOf(40.0, 95.0, 140.0, 170.0, 182.0, 176.0, 187.0).forEachIndexed { i, v -> state.progress(Phase.DOWNLOAD, v, 0.1f * i) }
+        compose.onNodeWithText("Descargar").assertExists(); compose.onAllNodesWithText("187").onFirst().assertExists(); compose.onNodeWithText("↑ --- Mbps").assertExists()
         shot("speed-running")
+        listOf(10.0, 32.0, 41.0, 44.0).forEachIndexed { i, v -> state.progress(Phase.UPLOAD, v, 0.2f * i) }
+        compose.onNodeWithText("Subir").assertExists(); compose.onNodeWithText("↓ 187 Mbps").assertExists(); compose.onNodeWithText("↑ 44,0 Mbps").assertExists()
+        shot("speed-running-upload")
+        // ✕ on a test the AI started (none to stop from here): the sheet hides until the next one.
+        compose.onNodeWithContentDescription("Detener la prueba").performClick()
+        compose.onNodeWithText("Probando velocidad de Internet…").assertDoesNotExist()
         state.progress(Phase.DONE, 0.0, 1f)
         tab("Escanear")
         compose.onNodeWithText("Permitir").assertExists()

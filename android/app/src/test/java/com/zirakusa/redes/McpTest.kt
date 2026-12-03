@@ -47,6 +47,7 @@ class McpTest {
         override fun roaming() = listOf(RoamEvent(1_700_000_100_000, "Casa", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:01", -78, -52, 36, 6))
         override fun gatewayPings() = pings
         override fun internetPings() = pings.map { it.copy(ms = it.ms?.times(10)) }
+        override fun hosts() = listOf(Triple("x.com", "172.66.0.227", pings.map { it.copy(ms = it.ms?.times(20)) }))
         override suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> {
             if (busy) throw Busy(); latencyRounds += count
             return List(count) { Ping(it.toLong(), 2.0 + it) } to List(count) { Ping(it.toLong(), if (it == 0) null else 30.0) }
@@ -140,6 +141,8 @@ class McpTest {
         val l = ok("network_latency")
         assertEquals(3.0, l.getJSONObject("router").getDouble("average_ms"), 0.0); assertEquals(50, l.getJSONObject("router").getInt("loss_percent"))
         assertEquals("speed.cloudflare.com", l.getJSONObject("internet").getString("host")); assertEquals("192.168.1.1", l.getJSONObject("router").getString("address"))
+        val typed = l.getJSONArray("hosts").getJSONObject(0)                                       // the hosts the user added, only read
+        assertEquals("x.com", typed.getString("host")); assertEquals("172.66.0.227", typed.getString("address")); assertEquals(60.0, typed.getDouble("average_ms"), 0.0)
         val t = ok("network_latency_test", JSONObject().put("count", 4))
         assertEquals(4, t.getJSONObject("router").getInt("readings")); assertEquals(25, t.getJSONObject("internet").getInt("loss_percent"))
         assertEquals(4, data.latencyRounds)

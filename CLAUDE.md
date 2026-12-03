@@ -8,7 +8,8 @@
 - Reglas puras (canales, bandas, señal, seguridad, ocupación y consejo de canal, matemáticas de velocidad, para qué sirve,
   la prueba con `Transport`) en `data/`, sin Android y con pruebas. Las pantallas solo pintan y avisan.
 - Internet (excepción aceptada por el dueño para esta app): solo `Cloudflare` y solo a `speed.cloudflare.com`, con datos
-  de relleno. Nunca una dirección que mande la IA. Una sola prueba a la vez (`Runner`, compartido con MCP).
+  de relleno; y en «Latencia de red», un toque TCP sin datos (`HostKnock`) a los hosts que la persona escribe en el
+  teléfono. Nunca una dirección que mande la IA (MCP solo lee esos hosts). Una sola prueba a la vez (`Runner`, compartido con MCP).
 - Privacidad: los permisos de ubicación y dispositivos cercanos son solo para nombres de redes; nunca se lee la posición.
   Las pruebas viven solo en el teléfono (fuera de copias). Por MCP no salen los BSSID de las redes vecinas.
 - Cada herramienta MCP nueva lleva su prueba en `McpTest`: lista de herramientas, llamada correcta, argumentos malos y

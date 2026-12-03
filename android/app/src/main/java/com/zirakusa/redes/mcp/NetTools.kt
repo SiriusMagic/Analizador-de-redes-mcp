@@ -33,6 +33,8 @@ interface NetData {
     /** «Latencia»: the router's and Internet's readings in memory. */
     fun gatewayPings(): List<Ping> = emptyList()
     fun internetPings(): List<Ping> = emptyList()
+    /** «Latencia de red» › the hosts the person added on the phone, in their order, with their readings and addresses (only read). */
+    fun hosts(): List<Triple<String, String?, List<Ping>>> = emptyList()
     /** Takes [count] latency rounds now (router and speed.cloudflare.com); [com.zirakusa.redes.data.Busy] while a speed test runs. */
     suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> = emptyList<Ping>() to emptyList()
 }
@@ -70,7 +72,8 @@ object NetTools {
         Tool("network_signal", "The connected Wi‑Fi's signal now (dBm, band and channel width, link speed down/up) with its readings of the last " +
             "minutes (taken every ~2 s while Redes is open) and the last access point changes (roaming) of the user's own network.", false,
             schema(emptyList(), "minutes" to prop("integer", "1–5, default 5: how far back the readings go."))),
-        Tool("network_latency", "Latency recorded while «Señal» was open: to the router (local network) and to Internet (speed.cloudflare.com), " +
+        Tool("network_latency", "Latency recorded while «Señal» or «Latencia de red» was open: to the router (local network), to Internet " +
+            "(speed.cloudflare.com) and to the hosts the user added on the phone (only the user adds them), " +
             "with average, jitter, best, worst and packet loss %.", false, schema(emptyList())),
         Tool("network_latency_test", "Measures latency now: [count] rounds to the router and to speed.cloudflare.com (a few KB of data).", true,
             schema(emptyList(), "count" to prop("integer", "3–20, default 10."))),
@@ -100,7 +103,7 @@ object NetTools {
             "network_signal" -> signal(data, range(args, "minutes", 5, 1..5))
             "network_latency" -> {
                 val g = data.gatewayPings(); val i = data.internetPings()
-                if (g.isEmpty() && i.isEmpty()) throw ToolFailure("NOT_FOUND", "No latency readings yet: the user can open Redes › Señal, or call network_latency_test.")
+                if (g.isEmpty() && i.isEmpty() && data.hosts().all { it.third.isEmpty() }) throw ToolFailure("NOT_FOUND", "No latency readings yet: the user can open Redes › Señal, or call network_latency_test.")
                 latency(data.status(), g, i, data)
             }
             "network_latency_test" -> {
@@ -197,6 +200,7 @@ object NetTools {
                 .put("min_ms", t.min ?: JSONObject.NULL).put("max_ms", t.max ?: JSONObject.NULL).put("loss_percent", t.lossPercent)
         }
         return JSONObject().put("router", stats(g).put("address", s.gateway)).put("internet", stats(i).put("host", "speed.cloudflare.com"))
+            .put("hosts", JSONArray(data.hosts().map { (name, address, p) -> stats(p).put("host", name).put("address", address ?: JSONObject.NULL) }))
             .put("at", Instant.ofEpochMilli(data.now()).atZone(data.zone()).toLocalDateTime().withNano(0).toString())
     }
 
