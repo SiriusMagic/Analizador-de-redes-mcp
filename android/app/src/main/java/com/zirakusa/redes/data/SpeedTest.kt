@@ -71,7 +71,8 @@ class SpeedTest(private val transport: Transport, private val seconds: Long = 8,
 
     suspend fun run(progress: (Phase, Double, Float) -> Unit = { _, _, _ -> }): Measured {
         progress(Phase.PING, 0.0, 0f)
-        val pings = (1..10).map { transport.ping() }
+        // Each ping is told as it comes (fraction under 1), so the screen shows latency and jitter while it measures.
+        val pings = (1..10).map { i -> transport.ping().also { progress(Phase.PING, it, i / 11f) } }
         val ping = SpeedMath.median(pings.drop(1)) // the first one also opens the connection
         progress(Phase.PING, ping, 1f)
         var origin = Origin()

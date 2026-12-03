@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Speed
@@ -31,13 +30,14 @@ import com.zirakusa.redes.R
 import com.zirakusa.redes.ui.screens.AccessPointScreen
 import com.zirakusa.redes.ui.screens.DiscoverScreen
 import com.zirakusa.redes.ui.screens.HistoryScreen
+import com.zirakusa.redes.ui.screens.LatencyScreen
 import com.zirakusa.redes.ui.screens.Look
 import com.zirakusa.redes.ui.screens.NearbyScreen
-import com.zirakusa.redes.ui.screens.NetworkScreen
 import com.zirakusa.redes.ui.screens.SettingsScreen
 import com.zirakusa.redes.ui.screens.SignalScreen
 import com.zirakusa.redes.ui.screens.SpeedScreen
 import com.zirakusa.redes.ui.screens.SurveyScreen
+import com.zirakusa.redes.ui.screens.TestSheet
 import com.zirakusa.redes.ui.theme.RedesColors
 
 /** What the screens ask of the phone (the activity gives the real ones; tests leave the defaults). */
@@ -45,7 +45,6 @@ class AppActions(
     /** Asks Android to let Redes see the Wi‑Fi's name and the networks nearby. */
     val allowWifi: () -> Unit = {},
     val scan: () -> Unit = {},
-    val wifiSettings: () -> Unit = {},
     val openArka: () -> Unit = {},
     /** Asks only for the phone permission (the SIMs), and opens the app's page in Android's settings if it was refused. */
     val allowPhone: () -> Unit = {},
@@ -61,7 +60,7 @@ class AppActions(
     val shareSurvey: (com.zirakusa.redes.data.Survey) -> Unit = {},
 )
 
-/** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir · Red), or a page over it. */
+/** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir), or a page over it. */
 @Composable fun RedesApp(state: RedesState, actions: AppActions = AppActions()) {
     when (state.page) {
         Page.SETTINGS -> return SettingsScreen(state, actions.openArka)
@@ -69,16 +68,16 @@ class AppActions(
         Page.HISTORY -> return HistoryScreen(state)
         Page.SURVEY -> return SurveyScreen(state, actions)
         Page.ACCESS_POINT -> return AccessPointScreen(state)
+        Page.LATENCY -> return LatencyScreen(state)
         Page.MAIN -> Unit
     }
-    Column(Modifier.fillMaxSize().background(RedesColors.Background)) {
+    Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().background(RedesColors.Background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             when (state.tab) {
                 Tab.SPEED -> SpeedScreen(state, actions)
                 Tab.SIGNAL -> SignalScreen(state, actions)
                 Tab.NEARBY -> NearbyScreen(state, actions)
                 Tab.DISCOVER -> DiscoverScreen(state, actions, onBack = null)
-                Tab.NETWORK -> NetworkScreen(state, actions)
             }
         }
         HorizontalDivider(color = RedesColors.Chip)
@@ -87,9 +86,10 @@ class AppActions(
             TabItem(state, Tab.SIGNAL, Icons.Outlined.SignalCellularAlt, R.string.tab_signal)
             TabItem(state, Tab.NEARBY, Icons.Outlined.Radar, R.string.tab_scan)
             TabItem(state, Tab.DISCOVER, Icons.Outlined.TravelExplore, R.string.discover)
-            TabItem(state, Tab.NETWORK, Icons.Outlined.NetworkCheck, R.string.tab_network)
         }
     }
+    // A test running (here or asked by the AI): its sheet over everything, until it ends or ✕.
+    if (state.phase != null && !state.sheetClosed) TestSheet(state) }
 }
 
 @Composable private fun RowScope.TabItem(state: RedesState, tab: Tab, icon: ImageVector, label: Int) =

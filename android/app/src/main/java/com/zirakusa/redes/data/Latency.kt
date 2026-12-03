@@ -1,5 +1,9 @@
 package com.zirakusa.redes.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+
 /**
  * How latency is measured; the app gives a short TCP knock to the router and Cloudflare's tiny request, tests a fake.
  * Each answer is the time in ms, or null when nothing came back (lost).
@@ -7,9 +11,14 @@ package com.zirakusa.redes.data
 interface Pinger {
     /** The router of the phone's own network ([address] is always a local one, see [Lan.isLocal]). */
     suspend fun gateway(address: String): Double?
-    /** «Internet»: speed.cloudflare.com, and nothing else. */
+    /** «Internet»: speed.cloudflare.com. */
     suspend fun internet(): Double?
+    /** A host the person typed in «Latencia de red» (never one from the AI): its address and the time of a TCP knock. */
+    suspend fun host(name: String): HostAnswer = HostAnswer(null, null)
 }
+
+/** What a typed host said: the address its name gave (null: not found) and the time (null: lost). */
+data class HostAnswer(val address: String?, val ms: Double?)
 
 /** One latency reading: when, and the time (null = lost). */
 data class Ping(val at: Long, val ms: Double?)
@@ -27,11 +36,23 @@ data class LatencyStats(val count: Int, val average: Double?, val jitter: Double
     }
 }
 
-/** «Latencia»: the router's and Internet's readings, only in memory (the last [capacity], 3 minutes at one each 2 s). */
-class LatencyLog(capacity: Int = 90) {
+/**
+ * «Latencia»: the router's, Internet's and each typed host's readings, only in memory (the last [capacity], 3 minutes at
+ * one each 2 s), and the address each host's name gave.
+ */
+class LatencyLog(private val capacity: Int = 90) {
     val gateway = Ring<Ping>(capacity)
     val internet = Ring<Ping>(capacity)
-    fun clear() { gateway.clear(); internet.clear() }
+    private val hosts = HashMap<String, Ring<Ping>>()
+    private val addresses = HashMap<String, String>()
+
+    @Synchronized fun host(name: String): Ring<Ping> = hosts.getOrPut(name) { Ring(capacity) }
+    @Synchronized fun hostPings(): Map<String, List<Ping>> = hosts.mapValues { it.value.list() }
+    @Synchronized fun addresses(): Map<String, String> = HashMap(addresses)
+    @Synchronized fun note(name: String, address: String) { addresses[name] = address }
+    /** Forgets the hosts no longer in the list. */
+    @Synchronized fun keep(names: Collection<String>) { hosts.keys.retainAll(names.toSet()); addresses.keys.retainAll(names.toSet()) }
+    @Synchronized fun clear() { gateway.clear(); internet.clear(); hosts.clear(); addresses.clear() }
 }
 
 /**
@@ -43,13 +64,20 @@ class LatencyMeter(private val pinger: Pinger, val log: LatencyLog, private val 
     @Volatile var busy = false; private set
     private var round = 0
 
-    suspend fun once(status: Status, speedTestRunning: Boolean, saver: Boolean): Boolean {
+    /** One round; [hosts]: the typed hosts of «Latencia de red» (only while that page is open), knocked all at once with Internet. */
+    suspend fun once(status: Status, speedTestRunning: Boolean, saver: Boolean, hosts: List<String> = emptyList()): Boolean {
         synchronized(this) { if (busy) return false; busy = true }
         try {
             if (status.link == Link.NONE) return false
             val n = round++
             if (Lan.isLocal(status.gateway)) log.gateway.add(Ping(clock(), pinger.gateway(status.gateway)))
-            if (internetDue(n, status.metered, saver) && !speedTestRunning) log.internet.add(Ping(clock(), pinger.internet()))
+            if (internetDue(n, status.metered, saver) && !speedTestRunning) {
+                coroutineScope {
+                    val typed = hosts.filterNot(Hosts::fixed).distinct().take(Hosts.MAX).map { h -> async { h to pinger.host(h) } }
+                    log.internet.add(Ping(clock(), pinger.internet()))
+                    typed.awaitAll().forEach { (h, a) -> log.host(h).add(Ping(clock(), a.ms)); a.address?.let { log.note(h, it) } }
+                }
+            }
             return true
         } finally { busy = false }
     }

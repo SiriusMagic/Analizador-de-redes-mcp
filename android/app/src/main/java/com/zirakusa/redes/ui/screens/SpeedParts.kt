@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -59,12 +61,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.Band
+import com.zirakusa.redes.data.Hosts
 import com.zirakusa.redes.data.LatencyStats
 import com.zirakusa.redes.data.Link
 import com.zirakusa.redes.data.Ping
@@ -237,27 +241,43 @@ fun levelTone(l: SignalLevel) = when (l) {
 
 /** «Latencia de red ›»: the router («Portal») and the Internet (Cloudflare), the last few measures; the arrow opens Señal. */
 @Composable fun LatencySection(state: RedesState) {
-    SectionTitle(stringResource(R.string.latency_title), Modifier.clickable(onClickLabel = stringResource(R.string.tab_signal)) { state.tab = Tab.SIGNAL }) {
+    val open = stringResource(R.string.latency_open)
+    SectionTitle(stringResource(R.string.latency_title), Modifier.clickable(onClickLabel = open) { state.openLatency() }) {
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(28.dp), tint = RedesColors.Muted)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.status.gateway.isNotBlank()) LatencyItem(Icons.Outlined.Router, stringResource(R.string.latency_portal), recent(state.gatewayPings))
-        LatencyItem(Icons.Outlined.Cloud, stringResource(R.string.latency_cloudflare), recent(state.internetPings))
+    // A tap anywhere measures again now and opens «Latencia de red» (each row with its line, ⋮ to add or edit).
+    Row(Modifier.fillMaxWidth().clip(Look.Rounded).clickable(onClickLabel = open) { state.openLatency() }.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.hosts.forEach { id ->
+            when (id) {
+                Hosts.PORTAL -> if (state.status.gateway.isNotBlank()) LatencyItem(Icons.Outlined.Router, stringResource(R.string.latency_portal), recent(state.gatewayPings))
+                Hosts.CLOUDFLARE -> LatencyItem(Icons.Outlined.Cloud, stringResource(R.string.latency_cloudflare), recent(state.internetPings))
+                else -> LatencyItem(null, id, recent(state.hostPings[id].orEmpty()))
+            }
+        }
     }
 }
 
 /** The average of the last few answers, or null before any. */
-private fun recent(pings: List<Ping>) = LatencyStats.of(pings.takeLast(5)).average
+fun recent(pings: List<Ping>) = LatencyStats.of(pings.takeLast(5)).average
 
 /** A service's latency: its icon in a rounded square, its name and the milliseconds (green when quick). */
-@Composable fun LatencyItem(icon: ImageVector, name: String, ms: Double?) = Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.size(60.dp).clip(RoundedCornerShape(14.dp)).background(RedesColors.Chip), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(30.dp), tint = RedesColors.Text)
-    }
+@Composable fun LatencyItem(icon: ImageVector?, name: String, ms: Double?) = Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    HostBadge(icon, name, 60.dp)
     Text(name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = RedesColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(ms?.let { "${Math.round(it)} ms" } ?: "…", style = MaterialTheme.typography.bodyMedium,
-        color = when { ms == null -> RedesColors.Muted; ms < 100 -> Look.Good; ms < 200 -> Look.Warn; else -> Look.Bad })
+        color = msTone(ms))
 }
+
+/** Green when quick, orange when slow, red when very slow (grey before any answer). */
+fun msTone(ms: Double?) = when { ms == null -> RedesColors.Muted; ms < 100 -> Look.Good; ms < 200 -> Look.Warn; else -> Look.Bad }
+
+/** A row's picture: the router's or Cloudflare's icon, or a typed host's first letter, in a rounded square. */
+@Composable fun HostBadge(icon: ImageVector?, name: String, size: androidx.compose.ui.unit.Dp) =
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.24f)).background(RedesColors.Chip), contentAlignment = Alignment.Center) {
+        if (icon != null) Icon(icon, null, Modifier.size(size / 2), tint = RedesColors.Text)
+        else Text(name.removePrefix("www.").take(1).uppercase(), fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = Look.Blue)
+    }
 
 /**
  * The connection in one line: your provider (its network number and public address, only if Cloudflare said them in the

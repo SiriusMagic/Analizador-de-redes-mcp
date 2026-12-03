@@ -6,8 +6,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.zirakusa.redes.data.AccessPoint
+import com.zirakusa.redes.data.Hosts
+import com.zirakusa.redes.data.LatencyHosts
 import com.zirakusa.redes.data.ApNames
 import com.zirakusa.redes.data.BleDevice
+import com.zirakusa.redes.data.LiveTest
 import com.zirakusa.redes.data.BleList
 import com.zirakusa.redes.data.Device
 import com.zirakusa.redes.data.DeviceSort
@@ -42,10 +45,10 @@ import com.zirakusa.redes.ui.theme.ThemeMode
 import androidx.compose.runtime.mutableDoubleStateOf
 
 /** The four tabs at the bottom. */
-enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER, NETWORK }
+enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
-enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT }
+enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT, LATENCY }
 
 /**
  * The only owner of Redes' state: the connection now, the networks nearby, the speed test running (phase, live speed,
@@ -58,6 +61,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     /** «Pixel 8»: this phone, for «Yo» and the path diagram. */
     val model: String = "", private val clock: () -> Long = System::currentTimeMillis, private val surveyStore: SurveyStore = SurveyStore(null)) {
     private val settings = Settings(kv)
+    private val latencyHosts = LatencyHosts(kv)
     private val history = History(kv)
 
     /** «Señal»: the readings of the last 5 minutes, the latency ones, and the access point changes. */
@@ -91,6 +95,12 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var roams by mutableStateOf(roaming.list()); private set
     var gatewayPings by mutableStateOf(meter?.log?.gateway?.list().orEmpty()); private set
     var internetPings by mutableStateOf(meter?.log?.internet?.list().orEmpty()); private set
+    /** «Latencia de red»: its rows in order ([Hosts.PORTAL], [Hosts.CLOUDFLARE] and the typed hosts), their readings and addresses. */
+    var hosts by mutableStateOf(latencyHosts.list()); private set
+    var hostPings by mutableStateOf(meter?.log?.hostPings().orEmpty()); private set
+    var hostAddresses by mutableStateOf(meter?.log?.addresses().orEmpty()); private set
+    /** «Editar lista»: ⊖ to remove a typed host, ≡ to reorder, «Hecho» to finish. */
+    var editingHosts by mutableStateOf(false)
     /** What Cloudflare said of you in the last test (only in memory). */
     var origin by mutableStateOf(runner.origin); private set
     /** The phone permission was asked (and maybe refused) in this run. */
@@ -122,6 +132,11 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var live by mutableDoubleStateOf(0.0); private set
     var fraction by mutableFloatStateOf(0f); private set
     var last by mutableStateOf<Result?>(null); private set
+    /** The test running, as its sheet draws it (pings, live chart, the download once it is done). */
+    var test by mutableStateOf(LiveTest()); private set
+    /** «✕» on the sheet of a test the AI started (it can't be stopped from here): the sheet stays closed until the next one. */
+    var sheetClosed by mutableStateOf(false)
+    private var testJob: kotlinx.coroutines.Job? = null
     var failed by mutableStateOf(false); private set
     /** Android lets Redes see the Wi‑Fi's name (location) and the networks nearby. */
     var canName by mutableStateOf(false)
@@ -147,10 +162,33 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         if (roaming.observe(status.wifi, now) != null) roams = roaming.list()
     }
 
-    /** One latency round (router and Internet) while «Señal» is open. */
+    /** One latency round (router and Internet; the typed hosts too while «Latencia de red» is open). */
     suspend fun measureLatency() {
         val m = meter ?: return
-        if (m.once(status, runner.running, settings.saver)) { gatewayPings = m.log.gateway.list(); internetPings = m.log.internet.list() }
+        val typed = if (page == Page.LATENCY) hosts.filterNot(Hosts::fixed) else emptyList()
+        if (m.once(status, runner.running, settings.saver, typed)) {
+            gatewayPings = m.log.gateway.list(); internetPings = m.log.internet.list()
+            hostPings = m.log.hostPings(); hostAddresses = m.log.addresses()
+        }
+    }
+
+    /** A tap on «Latencia de red»: its page opens and a round starts right away (then one each second while it is open). */
+    fun openLatency() { editingHosts = false; page = Page.LATENCY; launch { measureLatency() } }
+
+    /** «Agregar nuevo host»: what the person typed, cleaned; a new one is knocked at once. */
+    fun addHost(typed: String): Hosts.Added {
+        val (added, list) = Hosts.add(hosts, typed)
+        if (added == Hosts.Added.ADDED) { saveHosts(list); launch { measureLatency() } }
+        return added
+    }
+
+    fun removeHost(id: String) = saveHosts(Hosts.remove(hosts, id))
+    fun moveHost(from: Int, to: Int) = saveHosts(Hosts.move(hosts, from, to))
+
+    private fun saveHosts(list: List<String>) {
+        if (list == hosts) return
+        hosts = list; latencyHosts.save(list)
+        meter?.log?.keep(list); hostPings = meter?.log?.hostPings().orEmpty(); hostAddresses = meter?.log?.addresses().orEmpty()
     }
 
     /** The time on the state's clock (the screens draw the charts up to it). */
@@ -207,21 +245,30 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     /** Progress of a test (also one the AI started). */
     fun progress(p: Phase, value: Double, f: Float) {
+        if (phase == null && p == Phase.PING) { test = LiveTest(); sheetClosed = false }
         phase = if (p == Phase.DONE) null else p
+        test = test.next(p, value, f)
         if (p != Phase.PING) live = value
         fraction = f
     }
 
     fun startTest() {
         if (!canTest || runner.running) return
-        failed = false; last = null; live = 0.0; fraction = 0f; phase = Phase.PING
+        failed = false; last = null; live = 0.0; fraction = 0f; phase = Phase.PING; test = LiveTest(Phase.PING); sheetClosed = false
         val now = status
         launch {
+            testJob = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
             try { last = runner.run(now); results = history.list(); origin = runner.origin }
             catch (_: Busy) { }
             catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; failed = true }
-            finally { phase = null }
+            finally { phase = null; testJob = null }
         }
+    }
+
+    /** «✕» on the test's sheet: stops the test started here (nothing is saved); one the AI started only hides its sheet. */
+    fun closeTest() {
+        val job = testJob
+        if (job != null && job.isActive) job.cancel() else sheetClosed = true
     }
 
     fun clearHistory() { history.clear(); results = emptyList(); last = null }

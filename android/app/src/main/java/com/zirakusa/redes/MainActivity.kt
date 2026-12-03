@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         McpMode.onChanged = { state.reload() }
         McpMode.load(this)
         val actions = AppActions(allowWifi = ::askWifi, scan = { if (!phone.scan()) Toast.makeText(this, R.string.scan_later, Toast.LENGTH_SHORT).show() },
-            wifiSettings = { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }, openArka = ::openArka,
+            openArka = ::openArka,
             allowPhone = { askPhone.launch(Manifest.permission.READ_PHONE_STATE) },
             appSettings = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
             allowBle = { askBle.launch(ble.permission) },
@@ -79,19 +79,20 @@ class MainActivity : ComponentActivity() {
             startMotion = { heading, step -> motion.start(heading, step) }, stopMotion = { motion.stop() },
             shareSurvey = { SurveyShare.share(this, it) })
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
-        // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is shown.
+        // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is
+        // shown, and each second on «Latencia de red» (with the hosts the person added).
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) {
             state.refresh(); state.bleState = ble.state()
-            if ((state.tab == Tab.SIGNAL || state.tab == Tab.SPEED) && state.page == Page.MAIN) launch { state.measureLatency() }
+            if (((state.tab == Tab.SIGNAL || state.tab == Tab.SPEED) && state.page == Page.MAIN) || state.page == Page.LATENCY) launch { state.measureLatency() }
             // While exploring, every second: each step notes the signal of that moment.
-            delay(if (state.page == Page.SURVEY) 1_000 else 2_000)
+            delay(if (state.page == Page.SURVEY || state.page == Page.LATENCY) 1_000 else 2_000)
         } } }
         setContent {
             RedesTheme(state.themeMode, state.accent) {
                 val light = RedesColors.isLight
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
                 BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
-                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT -> state.page = Page.MAIN
+                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT, Page.LATENCY -> state.page = Page.MAIN
                         Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)
