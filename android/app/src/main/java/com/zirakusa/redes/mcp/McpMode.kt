@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.zirakusa.redes.BuildConfig
-import com.zirakusa.redes.data.Settings
 import com.zirakusa.redes.data.SharedValues
 
 /**
