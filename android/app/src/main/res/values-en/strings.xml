@@ -15,9 +15,6 @@
     <string name="accent_pink">Pink</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_green">Green</string>
-    <string name="mcp_online">Connected to the internet</string>
-    <string name="mcp_connecting">Connecting…</string>
-    <string name="mcp_offline">Offline</string>
     <string name="mcp_status_off">Off</string>
     <string name="hub_link_permission">Link with Gateway Hub</string>
     <string name="summary_permission">Summary for Inicio</string>

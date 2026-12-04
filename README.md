@@ -18,15 +18,15 @@ velocidad** por MCP.
 - **Wi‑Fi cercanas:** **espectro** por banda (2,4 · 5 · 6 GHz): cada red dibujada con su ancho real de canal (20–320 MHz)
   y su señal, la tuya resaltada; tu red, la lista de la banda con canal y ancho, señal y seguridad; y **a qué canal cambiar
   tu router** para que haya menos interferencia.
-- **Ajustes:** ahorro de datos, borrar pruebas, **Modo MCP**, Temas, privacidad y versión.
-- **Modo MCP:** `network_status`, `network_wifi_nearby`, `network_channel_health`, `network_speed_history`, `network_speed_result` y, con token de
+- **Ajustes:** ahorro de datos, borrar pruebas, **Conexión IPC con Gateway Hub**, Temas, privacidad y versión.
+- **Herramientas para Arka (IPC firmado):** `network_status`, `network_wifi_nearby`, `network_channel_health`, `network_speed_history`, `network_speed_result` y, con token de
   lectura y escritura, `network_speed_test` (con datos móviles solo si la IA pasa `allow_mobile`, después de preguntarte).
   Tokens `red_…`; módulo `network_` para Gateway Hub. Las direcciones físicas (BSSID) de las redes vecinas no salen.
 - **Resumen para Inicio:** «Tu conexión» (la red y la señal, y la última prueba de la semana) en la pantalla «Hoy».
 - Los permisos de ubicación y de dispositivos cercanos solo sirven para que Android muestre nombres de redes: Redes no
   lee ni guarda dónde estás. Sin anuncios ni estadísticas.
 
-APK: [`android/Redes-0.2.1.apk`](android/Redes-0.2.1.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
+APK: [`android/Redes-0.8.0.apk`](android/Redes-0.8.0.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
 Gateway Hub).
 
 ## Compilar y probar
