@@ -12,11 +12,8 @@ android {
         applicationId = "com.zirakusa.redes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.7.1"
-        // Modo MCP: the same public relay as the rest of the family (one device id per app). Empty = no MCP.
-        val relayUrl = (project.findProperty("redesRelayUrl") as String?).orEmpty().trimEnd('/')
-        buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
+        versionCode = 12
+        versionName = "0.8.0"
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -54,7 +51,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
-    // Modo MCP: WebSocket to the relay (same library and version as the rest of the family).
+    // The speed test to speed.cloudflare.com (Cloudflare.kt).
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18")

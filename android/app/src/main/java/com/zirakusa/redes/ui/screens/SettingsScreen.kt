@@ -1,6 +1,7 @@
 package com.zirakusa.redes.ui.screens
 
 import androidx.compose.foundation.background
+import com.zirakusa.familia.hub.HubIpc
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zirakusa.redes.R
-import com.zirakusa.redes.mcp.McpMode
-import com.zirakusa.redes.mcp.RelayLink
 import com.zirakusa.redes.ui.Page
 import com.zirakusa.redes.ui.RedesState
 import com.zirakusa.redes.ui.theme.RedesColors
@@ -47,13 +46,8 @@ import com.zirakusa.familia.ui.FamiliaMcp
             Divider()
             Item(stringResource(R.string.clear_history), null, onClick = { state.clearHistory() })
         }
-        val status = when {
-            !McpMode.remote -> stringResource(R.string.mcp_status_off)
-            McpMode.state == RelayLink.State.ONLINE -> stringResource(R.string.mcp_online)
-            McpMode.state == RelayLink.State.CONNECTING -> stringResource(R.string.mcp_connecting)
-            else -> stringResource(R.string.mcp_offline)
-        }
-        FamiliaSettingsRows({ page = it }, FamiliaMcp(McpMode.remote, status, openArka))
+        val status = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
+        FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, status, ipc = true) { page = FamiliaPage.HUB })
         Text("", Modifier.padding(bottom = 16.dp))
     }
 }
