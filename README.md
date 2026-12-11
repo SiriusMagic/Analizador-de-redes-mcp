@@ -4,7 +4,7 @@ Analizador de redes para Android en negro con acento verde. Parte de la familia 
 Brújula, Nivel, Reloj, Calendario, Inicio, QR y Clima: tu IA (Claude, ChatGPT…) puede **ver tu conexión y tus pruebas de
 velocidad** por MCP.
 
-## Estado (0.2.0)
+## Estado (0.8.0)
 
 - **Red:** cómo estás conectado ahora (Wi‑Fi, datos móviles 4G/5G, cable o VPN), si hay internet de verdad, la señal del
   Wi‑Fi en dBm con su calidad, banda y canal, velocidad del enlace, Wi‑Fi 4/5/6/7, seguridad (avisa si es antigua o
