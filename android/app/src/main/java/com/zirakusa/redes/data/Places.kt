@@ -42,5 +42,8 @@ class Places(private val kv: KeyValues) {
         private const val KEY = "places"
         /** One line, no extra spaces, at most [NAME_MAX] letters; null when nothing is left. */
         fun clean(name: String) = name.replace(Regex("\\s+"), " ").trim().take(NAME_MAX).ifBlank { null }
+
+        /** The person typed something but no name is left (only spaces): «Escribe un nombre…» under the box. Empty is not an error yet. */
+        fun blankName(typed: String) = typed.isNotEmpty() && clean(typed) == null
     }
 }

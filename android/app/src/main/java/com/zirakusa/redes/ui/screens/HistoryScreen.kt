@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.HistoryView
 import com.zirakusa.redes.data.Link
@@ -51,7 +54,13 @@ val UpColor = Color(0xFFB07CFF)
                 OutlinedTextField(state.query, { state.query = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,
                     leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(stringResource(R.string.history_search)) })
             }
-            if (list.isEmpty()) item { Text(stringResource(R.string.history_none), Modifier.padding(8.dp), color = RedesColors.Muted) }
+            if (list.isEmpty()) item {
+                // No tests at all, or none with this search (then «Borrar búsqueda»).
+                if (state.results.isEmpty()) FamiliaEmptyState(Icons.Outlined.Speed, stringResource(R.string.empty_tests_title),
+                    stringResource(R.string.empty_tests_text))
+                else FamiliaEmptyState(Icons.Outlined.SearchOff, stringResource(R.string.empty_search_title), stringResource(R.string.history_none),
+                    actionLabel = stringResource(R.string.clear_search), onAction = { state.query = "" })
+            }
             items(list, key = { it.id }) { TestCard(it, top, state.model, zone) }
         }
     }

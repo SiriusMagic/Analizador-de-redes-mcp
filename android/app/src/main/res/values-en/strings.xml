@@ -261,4 +261,12 @@
     <string name="test_jitter">Jitter</string>
     <string name="test_download">Download</string>
     <string name="test_upload">Upload</string>
+    <!-- States and errors: empty screens and errors under the field. -->
+    <string name="empty_tests_title">No tests yet</string>
+    <string name="empty_tests_text">Every speed test you run is kept here, with its download, upload and latency.</string>
+    <string name="empty_search_title">No matches</string>
+    <string name="clear_search">Clear search</string>
+    <string name="empty_networks_title">No networks yet</string>
+    <string name="roaming_empty_text">When the phone moves from one access point of your Wi‑Fi to another, you will see it here with the time and the signal.</string>
+    <string name="place_name_blank">Type a name for the place, like Living room or Kitchen.</string>
 </resources>

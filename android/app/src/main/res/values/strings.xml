@@ -262,4 +262,12 @@
     <string name="test_jitter">Fluctuación</string>
     <string name="test_download">Descargar</string>
     <string name="test_upload">Subir</string>
+    <!-- Estados y errores: pantallas vacías y errores junto al campo. -->
+    <string name="empty_tests_title">Aún no hay pruebas</string>
+    <string name="empty_tests_text">Cada prueba de velocidad que hagas queda aquí, con su descarga, subida y latencia.</string>
+    <string name="empty_search_title">Sin coincidencias</string>
+    <string name="clear_search">Borrar búsqueda</string>
+    <string name="empty_networks_title">Aún no hay redes</string>
+    <string name="roaming_empty_text">Cuando el teléfono pase de un punto de acceso a otro de tu Wi‑Fi, lo verás aquí con la hora y la señal.</string>
+    <string name="place_name_blank">Escribe un nombre para el lugar, como Sala o Cocina.</string>
 </resources>

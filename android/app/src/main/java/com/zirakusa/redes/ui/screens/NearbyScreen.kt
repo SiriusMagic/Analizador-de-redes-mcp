@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.AccessPoint
 import com.zirakusa.redes.data.Band
@@ -133,8 +135,11 @@ fun netColor(ap: AccessPoint, ownBssid: String?) =
                 } }
                 SectionTitle(pluralStringResource(R.plurals.networks_found, shown.size, shown.size))
                 when {
-                    state.nearby.isEmpty() -> Text(stringResource(R.string.no_networks), Modifier.padding(8.dp), color = RedesColors.Muted)
-                    shown.isEmpty() -> Text(stringResource(R.string.no_match), Modifier.padding(8.dp), color = RedesColors.Muted)
+                    state.nearby.isEmpty() -> FamiliaEmptyState(Icons.Outlined.WifiFind, stringResource(R.string.empty_networks_title),
+                        stringResource(R.string.no_networks), actionLabel = stringResource(R.string.scan_again), onAction = actions.scan)
+                    shown.isEmpty() -> FamiliaEmptyState(Icons.Outlined.SearchOff, stringResource(R.string.empty_search_title),
+                        stringResource(R.string.no_match), actionLabel = stringResource(R.string.clear_search).takeIf { query.isNotBlank() || filter != null },
+                        onAction = { query = ""; filter = null })
                     else -> Card { shown.take(60).forEachIndexed { i, ap -> if (i > 0) Divider(); ApRow(state, ap, ap.bssid.equals(ownBssid, true)) { state.openAp(ap) } } }
                 }
             } else {

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zirakusa.redes.BleState
+import com.zirakusa.familia.ui.FamiliaSkeletonList
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.BleDevice
 import com.zirakusa.redes.data.Device
@@ -78,7 +79,9 @@ import com.zirakusa.redes.ui.theme.RedesColors
     if (!can) return Group { Text(stringResource(R.string.discover_no_lan), Modifier.padding(20.dp), color = RedesColors.Muted) }
     if (!state.looking) Text(stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp),
         color = RedesColors.Muted, fontSize = 14.sp)
+    // The first look takes a few seconds: the shape of the list while it comes.
     if (state.devices.isNotEmpty()) Group { state.devices.forEachIndexed { i, d -> if (i > 0) Divider(); DeviceRow(d, state.model) } }
+    else if (state.looking) Group { FamiliaSkeletonList(rows = 4, avatar = 28.dp) }
     if (state.looking) {
         val total = Lan.hosts(state.status.addresses.firstOrNull { Lan.parts(it) != null }.orEmpty()).size
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

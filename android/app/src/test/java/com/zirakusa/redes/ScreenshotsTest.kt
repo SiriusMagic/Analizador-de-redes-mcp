@@ -274,6 +274,20 @@ class ScreenshotsTest {
         assertEquals(listOf(Hosts.PORTAL, Hosts.CLOUDFLARE), LatencyHosts(values).list())
     }
 
+    /** «Historial» empty (what goes here) and a search that finds nothing, with «Borrar búsqueda». */
+    @Test fun historyEmptyStates() {
+        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { Nets.wifi }, { Nets.around })
+        state.refresh(); state.page = Page.HISTORY
+        compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
+        compose.onNodeWithText("Aún no hay pruebas").assertExists()
+        shot("history-empty")
+        History(values).add(Result(0, 1_763_700_000_000, 18.2, 4.1, 41.0, 9.0, Link.CELLULAR, "Claro 4G", "UIO"))
+        state.reload(); state.query = "zzz"
+        compose.onNodeWithText("Sin coincidencias").assertExists()
+        compose.onNodeWithText("Borrar búsqueda").performClick()
+        assertEquals("", state.query); compose.onNodeWithText("Claro 4G", substring = true).assertExists()
+    }
+
     private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }
 
     @Test fun allScreens() {

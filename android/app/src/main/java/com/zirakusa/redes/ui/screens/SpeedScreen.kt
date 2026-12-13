@@ -39,9 +39,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Speed
+import com.zirakusa.familia.ui.FamiliaEmptyState
+import com.zirakusa.familia.ui.FamiliaOfflineBanner
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.HistoryView
 import com.zirakusa.redes.data.Link
@@ -63,6 +66,8 @@ import kotlin.math.ln
     var page by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         SpeedTopBar(state)
+        // The speed test and the latency need the internet: «Sin conexión» while the phone has none.
+        FamiliaOfflineBanner()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (state.status.link != Link.NONE) PathDiagram(state)
@@ -112,8 +117,9 @@ import kotlin.math.ln
 }
 
 @Composable private fun ResultsPage(state: RedesState, zone: ZoneId) {
-    if (state.results.isEmpty()) return Text(stringResource(R.string.no_results), Modifier.fillMaxWidth().padding(24.dp), color = RedesColors.Muted,
-        textAlign = TextAlign.Center)
+    if (state.results.isEmpty()) return FamiliaEmptyState(Icons.Outlined.Speed, stringResource(R.string.empty_tests_title),
+        stringResource(R.string.no_results), actionLabel = stringResource(R.string.start_test).takeIf { state.canTest },
+        onAction = { state.startTest() })
     val top = HistoryView.top(state.results)
     state.results.take(10).forEach { TestCard(it, top, state.model, zone) }
     Group { Item(stringResource(R.string.history_all, state.results.size), null, onClick = { state.query = ""; state.page = Page.HISTORY }) }

@@ -1,3 +1,11 @@
+## Sin publicar
+
+- **Sin conexión:** en Velocidad y en Latencia de red aparece arriba una franja «Sin conexión» mientras el teléfono no tiene internet.
+- **Pantallas vacías que dicen qué hacer:** Historial y «Todos los resultados» sin pruebas (con «Iniciar prueba de velocidad»), una búsqueda sin coincidencias (con «Borrar búsqueda»), Escanear sin redes (con «Buscar de nuevo») y Roaming sin cambios, con el diseño común de la familia.
+- **Descubrir › Wi‑Fi:** mientras busca por primera vez se ve la silueta de la lista en vez de una lista vacía.
+- **Agregar nuevo host:** el aviso (nombre no válido, ya está en la lista o lista llena) sale bajo la caja mientras escribes, no solo al tocar «Guardar».
+- **Agregar lugar:** si el nombre queda en blanco, lo dice bajo la caja.
+
 # Redes 0.8.0: conexión IPC con Gateway Hub
 
 - **Sin Modo MCP, relay ni tokens:** las herramientas de Redes solo llegan a **Arka (Gateway Hub)** por IPC nativo de
