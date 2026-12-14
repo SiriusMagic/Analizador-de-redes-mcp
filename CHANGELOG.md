@@ -1,4 +1,4 @@
-## Sin publicar
+# Redes 0.8.1: estados y errores
 
 - **Sin conexión:** en Velocidad y en Latencia de red aparece arriba una franja «Sin conexión» mientras el teléfono no tiene internet.
 - **Pantallas vacías que dicen qué hacer:** Historial y «Todos los resultados» sin pruebas (con «Iniciar prueba de velocidad»), una búsqueda sin coincidencias (con «Borrar búsqueda»), Escanear sin redes (con «Buscar de nuevo») y Roaming sin cambios, con el diseño común de la familia.
