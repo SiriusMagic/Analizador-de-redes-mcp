@@ -129,6 +129,10 @@ class SignalTest {
         assertEquals(Hosts.Added.REPEATED, Hosts.add(l, "X.COM").first); assertEquals(Hosts.Added.INVALID, Hosts.add(l, "hola").first)
         (1..7).forEach { l = Hosts.add(l, "h$it.ec").second }
         assertEquals(Hosts.Added.FULL, Hosts.add(l, "otro.ec").first)
+        // As the person types (before «Guardar»): nothing while empty, else why it can't be added.
+        assertNull(Hosts.check(l, "")); assertNull(Hosts.check(l, "   ")); assertNull(Hosts.check(Hosts.DEFAULT, "nuevo.ec"))
+        assertEquals(Hosts.Added.INVALID, Hosts.check(l, "no es un host")); assertEquals(Hosts.Added.REPEATED, Hosts.check(l, "https://X.com"))
+        assertEquals(Hosts.Added.FULL, Hosts.check(l, "otro.ec"))
         assertEquals(l, Hosts.remove(l, Hosts.PORTAL)); assertFalse("h3.ec" in Hosts.remove(l, "h3.ec"))
         val moved = Hosts.move(listOf("a.ec", Hosts.PORTAL, Hosts.CLOUDFLARE), 0, 2)
         assertEquals(listOf(Hosts.PORTAL, Hosts.CLOUDFLARE, "a.ec"), moved)

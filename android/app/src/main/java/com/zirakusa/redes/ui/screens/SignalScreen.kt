@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +81,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zirakusa.familia.ui.FamiliaEmptyState
+import com.zirakusa.familia.ui.FamiliaFieldError
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.Chart
 import com.zirakusa.redes.data.ChartPoint
@@ -378,7 +381,11 @@ private val simColors = listOf(NearColor, Look.Blue, UpColor)
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (w == null) stringResource(R.string.place_no_wifi) else stringResource(R.string.place_hint, w.dbm, w.ssid ?: stringResource(R.string.wifi_hidden_name)))
-                if (w != null) OutlinedTextField(name, { name = it.take(Places.NAME_MAX) }, label = { Text(stringResource(R.string.place_name)) }, singleLine = true)
+                if (w != null) Column {
+                    OutlinedTextField(name, { name = it.take(Places.NAME_MAX) }, label = { Text(stringResource(R.string.place_name)) }, singleLine = true,
+                        isError = Places.blankName(name))
+                    FamiliaFieldError(if (Places.blankName(name)) stringResource(R.string.place_name_blank) else null)
+                }
             }
         },
         confirmButton = { if (w != null) TextButton({ onDone(state.addPlace(name)) }, enabled = Places.clean(name) != null) { Text(stringResource(R.string.save)) } },
@@ -392,8 +399,7 @@ private fun ms(v: Double) = if (v < 10) String.format(Locale.ROOT, "%.1f", v).re
     SectionTitle(stringResource(R.string.roaming))
     Card {
         if (state.roams.isEmpty()) {
-            Text(stringResource(R.string.roaming_empty), Modifier.fillMaxWidth().padding(24.dp), color = RedesColors.Muted, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            FamiliaEmptyState(Icons.Outlined.SwapHoriz, stringResource(R.string.roaming_empty), stringResource(R.string.roaming_empty_text))
             if (!state.canName) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.roaming_needs_permission), color = RedesColors.Muted, fontSize = 13.sp)

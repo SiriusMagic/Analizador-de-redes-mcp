@@ -62,6 +62,13 @@ object Hosts {
         return Added.ADDED to listOf(host) + list
     }
 
+    /**
+     * What is wrong with [typed] as the person types, before «Guardar»: [Added.INVALID], [Added.REPEATED] or [Added.FULL];
+     * null while the box is empty or when it can be added.
+     */
+    fun check(list: List<String>, typed: String): Added? =
+        if (typed.isBlank()) null else add(list, typed).first.takeIf { it != Added.ADDED }
+
     /** [list] without [id]; the two fixed rows stay. */
     fun remove(list: List<String>, id: String) = if (fixed(id)) list else list - id
 

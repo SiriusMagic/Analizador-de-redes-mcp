@@ -7,6 +7,7 @@ import com.zirakusa.redes.data.Places
 import com.zirakusa.redes.data.SignalLevel
 import com.zirakusa.redes.data.Sim
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +31,8 @@ class PlacesTest {
         // No name or no Wi‑Fi: nothing is kept.
         assertNull(places.add("   ", Nets.home, 5)); assertNull(places.add("Baño", null, 5)); assertEquals(2, places.list().size)
         assertEquals(Places.NAME_MAX, Places.clean("x".repeat(80))!!.length); assertEquals("Sala grande", Places.clean("Sala\n  grande"))
+        // «Escribe un nombre…» under the box only once something was typed and no name is left.
+        assertFalse(Places.blankName("")); assertTrue(Places.blankName("   ")); assertFalse(Places.blankName(" Sala "))
     }
 
     @Test fun atMostThirtyPlaces() {

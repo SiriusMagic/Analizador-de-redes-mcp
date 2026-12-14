@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.zirakusa.familia.ui.FamiliaFieldError
+import com.zirakusa.familia.ui.FamiliaOfflineBanner
 import com.zirakusa.redes.R
 import com.zirakusa.redes.data.Hosts
 import com.zirakusa.redes.data.Ping
@@ -90,6 +92,8 @@ import com.zirakusa.redes.ui.theme.RedesColors
     Box(Modifier.fillMaxSize().background(RedesColors.Background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             LatencyTopBar(state) { adding = true }
+            // Cloudflare and the typed hosts need the internet: «Sin conexión» while the phone has none (the router still answers).
+            FamiliaOfflineBanner()
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding()) {
                 Group(Modifier.padding(top = 8.dp)) { HostRows(state) }
                 Text(stringResource(R.string.latency_page_hint), Modifier.padding(12.dp), color = RedesColors.Muted, fontSize = 13.sp)
@@ -197,13 +201,11 @@ private class HostRow(val id: String, val icon: ImageVector?, val name: String, 
 /** «Agregar nuevo host»: a sheet from the bottom over the dimmed page, ✕ · title · «Guardar», and the box to type in. */
 @Composable private fun AddHostSheet(state: RedesState, onClose: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
-    var problem by remember { mutableStateOf<Hosts.Added?>(null) }
     BackHandler { onClose() }
-    val valid = Hosts.clean(typed) != null
-    fun save() {
-        val r = state.addHost(typed)
-        if (r == Hosts.Added.ADDED) onClose() else problem = r
-    }
+    // Checked as the person types: a bad name, one already in the list or a full list shows under the box at once.
+    val problem = Hosts.check(state.hosts, typed)
+    val valid = Hosts.clean(typed) != null && problem == null
+    fun save() { if (state.addHost(typed) == Hosts.Added.ADDED) onClose() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClickLabel = stringResource(R.string.close), onClick = onClose)) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(RedesColors.Background).clickable(enabled = false) {}.navigationBarsPadding().imePadding().padding(bottom = 16.dp)) {
@@ -216,18 +218,17 @@ private class HostRow(val id: String, val icon: ImageVector?, val name: String, 
                 }
             }
             Text(stringResource(R.string.latency_add_hint), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = RedesColors.Text, fontSize = 15.sp)
-            OutlinedTextField(typed, { typed = it.take(260).replace("\n", ""); problem = null }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            OutlinedTextField(typed, { typed = it.take(260).replace("\n", "") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 singleLine = true, placeholder = { Text(stringResource(R.string.latency_host_name)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onDone = { if (valid) save() }),
-                isError = problem != null || (typed.isNotBlank() && !valid), shape = RoundedCornerShape(16.dp))
-            val why = when {
-                problem == Hosts.Added.REPEATED -> stringResource(R.string.latency_repeated)
-                problem == Hosts.Added.FULL -> stringResource(R.string.latency_full)
-                typed.isNotBlank() && !valid -> stringResource(R.string.latency_bad_host)
+                isError = problem != null, shape = RoundedCornerShape(16.dp))
+            FamiliaFieldError(when (problem) {
+                Hosts.Added.REPEATED -> stringResource(R.string.latency_repeated)
+                Hosts.Added.FULL -> stringResource(R.string.latency_full)
+                Hosts.Added.INVALID -> stringResource(R.string.latency_bad_host)
                 else -> null
-            }
-            if (why != null) Text(why, Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = Look.Bad, fontSize = 13.sp)
+            }, Modifier.padding(horizontal = 20.dp))
         }
     }
 }
