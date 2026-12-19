@@ -1,11 +1,13 @@
 package com.zirakusa.redes.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,17 +18,17 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,7 +58,7 @@ import com.zirakusa.redes.ui.theme.RedesColors
 
 /**
  * «Descubrir»: the devices on your own network (Wi‑Fi tab: the router is «Portal», this phone «Yo») and the Bluetooth
- * LE ones nearby (listened to only while this tab is open). Nothing leaves the phone and nothing is kept.
+ * LE ones nearby (listened to only after «Buscar», until «Detener» or leaving the tab). Nothing leaves the phone and nothing is kept.
  */
 @Composable fun DiscoverScreen(state: RedesState, actions: AppActions, onBack: (() -> Unit)? = { state.page = Page.MAIN }) = Sheet(stringResource(R.string.discover), onBack = onBack) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -66,18 +68,29 @@ import com.zirakusa.redes.ui.theme.RedesColors
     }
 }
 
-@Composable private fun Header(count: Int, sort: (() -> Unit)?, again: (() -> Unit)?) = Row(verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun Header(count: Int, sort: (() -> Unit)?) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(stringResource(R.string.devices_n, count), Modifier.weight(1f).padding(start = 4.dp), fontSize = 20.sp)
     if (sort != null) RoundButton(Icons.AutoMirrored.Outlined.Sort, stringResource(R.string.sort), onClick = sort)
-    if (again != null) RoundButton(Icons.Outlined.Refresh, stringResource(R.string.scan_again), Modifier.padding(start = 8.dp), onClick = again)
 }
+
+/** «Buscar» / «Detener»: the person starts and stops every search; nothing starts on its own when the tab opens. */
+@Composable private fun SearchButton(running: Boolean, start: () -> Unit, stop: () -> Unit) =
+    if (running) StopButton(stringResource(R.string.discover_stop), stop)
+    else StartButton(stringResource(R.string.discover_start), enabled = true, onClick = start)
+
+@Composable private fun StopButton(text: String, onClick: () -> Unit) =
+    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = Look.Rounded, border = BorderStroke(1.dp, Look.Bad)) {
+        Icon(Icons.Outlined.Stop, null, Modifier.size(20.dp), tint = Look.Bad)
+        Text(text, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Look.Bad)
+    }
 
 @Composable private fun LanTab(state: RedesState) {
     val can = Devices.canLook(state.status)
-    LaunchedEffect(can) { if (can && state.devices.isEmpty()) state.discover() }
-    Header(state.devices.size, if (state.devices.isNotEmpty()) state::sortDevices else null, if (can && !state.looking) state::discover else null)
+    Header(state.devices.size, if (state.devices.isNotEmpty() && !state.looking) state::sortDevices else null)
     if (!can) return Group { Text(stringResource(R.string.discover_no_lan), Modifier.padding(20.dp), color = RedesColors.Muted) }
-    if (!state.looking) Text(stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp),
+    SearchButton(state.looking, state::discover, state::stopDiscover)
+    if (!state.looking && state.devices.isEmpty()) Group { Text(stringResource(R.string.discover_idle), Modifier.padding(20.dp), color = RedesColors.Muted) }
+    if (!state.looking && state.devices.isNotEmpty()) Text(stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp),
         color = RedesColors.Muted, fontSize = 14.sp)
     // The first look takes a few seconds: the shape of the list while it comes.
     if (state.devices.isNotEmpty()) Group { state.devices.forEachIndexed { i, d -> if (i > 0) Divider(); DeviceRow(d, state.model) } }
@@ -114,11 +127,14 @@ import com.zirakusa.redes.ui.theme.RedesColors
 
 @Composable private fun BleTab(state: RedesState, actions: AppActions) {
     val ble = state.bleState
-    DisposableEffect(ble, state.resumes) {
-        if (ble == BleState.READY) actions.bleStart()
-        onDispose { actions.bleStop() }
+    val listening = state.bleListening && ble == BleState.READY
+    DisposableEffect(listening) {
+        if (listening) actions.bleStart()
+        onDispose { if (listening) actions.bleStop() }
     }
-    Header(state.ble.size, null, null)
+    // Leaving the tab (or Descubrir) ends the listening: the next visit starts with «Buscar» again.
+    DisposableEffect(Unit) { onDispose { state.bleListening = false } }
+    Header(state.ble.size, null)
     when (ble) {
         BleState.UNSUPPORTED -> Group { Text(stringResource(R.string.ble_unsupported), Modifier.padding(20.dp), color = RedesColors.Muted) }
         BleState.OFF -> Group { Text(stringResource(R.string.ble_off), Modifier.padding(20.dp), color = RedesColors.Muted) }
@@ -132,8 +148,11 @@ import com.zirakusa.redes.ui.theme.RedesColors
                 StartButton(stringResource(R.string.ask_access), enabled = true, onClick = actions.allowBle)
             }
         }
-        BleState.READY -> if (state.ble.isEmpty()) Group { Text(stringResource(R.string.ble_looking), Modifier.padding(20.dp), color = RedesColors.Muted) }
+        BleState.READY -> {
+            SearchButton(listening, { state.bleListening = true }, { state.bleListening = false })
+            if (state.ble.isEmpty()) Group { Text(stringResource(if (listening) R.string.ble_looking else R.string.ble_idle), Modifier.padding(20.dp), color = RedesColors.Muted) }
             else Group { state.ble.take(80).forEachIndexed { i, d -> if (i > 0) Divider(); BleRow(d) } }
+        }
     }
 }
 

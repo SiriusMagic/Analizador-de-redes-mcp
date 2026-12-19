@@ -1,3 +1,12 @@
+# Redes 0.8.2: Descubrir solo cuando tú lo pides
+
+- **Descubrir › Wi‑Fi:** ya no busca solo al abrir la pestaña. Tocas **«Buscar»** para preguntar a tu red y **«Detener»**
+  para cancelar; si detienes, se conserva la lista de la última búsqueda terminada.
+- **Descubrir › Bluetooth:** ya no escucha solo al abrir la pestaña. **«Buscar»** empieza a escuchar y **«Detener»** lo
+  para; también se detiene al cambiar de pestaña, salir de Descubrir o dejar la app.
+- Sin herramienta MCP nueva: es un cambio de cómo se inicia una búsqueda en pantalla (Descubrir no tiene herramienta MCP,
+  porque por MCP no salen direcciones de dispositivos ni BSSID).
+
 # Redes 0.8.1: estados y errores
 
 - **Sin conexión:** en Velocidad y en Latencia de red aparece arriba una franja «Sin conexión» mientras el teléfono no tiene internet.

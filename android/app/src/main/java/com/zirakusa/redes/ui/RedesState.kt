@@ -114,8 +114,9 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var ble by mutableStateOf(emptyList<BleDevice>()); private set
     /** Whether Bluetooth can be listened to now (the activity tells). */
     var bleState by mutableStateOf(com.zirakusa.redes.BleState.UNSUPPORTED)
-    /** Counts the times Redes came back to the front (Bluetooth listening starts again). */
-    var resumes by mutableIntStateOf(0)
+    /** «Descubrir › Bluetooth» listens only after the person taps «Buscar», until «Detener», leaving the tab or the app. */
+    var bleListening by mutableStateOf(false)
+    private var discoverJob: kotlinx.coroutines.Job? = null
     /** «Historial de prueba de velocidad»: the search. */
     var query by mutableStateOf("")
     val found get() = HistoryView.search(results, query)
@@ -229,16 +230,21 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     fun clearRoaming() { roaming.clear(); roams = emptyList() }
 
-    /** «Descubrir › Wi‑Fi»: knocks the /24 of your network (once at a time). */
+    /**
+     * «Descubrir › Wi‑Fi»: knocks the /24 of your network (once at a time). Only when the person taps «Buscar»; never on
+     * its own. [stopDiscover] cancels it and keeps the list of the last finished search.
+     */
     fun discover() {
         val r = reach ?: return
         if (looking || !Devices.canLook(status)) return
         looking = true; looked = 0
         val now = status
         launch {
-            try { devices = Devices.sort(Devices.look(now, r) { looked = it }, deviceSort) } finally { looking = false }
+            discoverJob = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+            try { devices = Devices.sort(Devices.look(now, r) { looked = it }, deviceSort) } finally { looking = false; discoverJob = null }
         }
     }
+    fun stopDiscover() { discoverJob?.cancel(); discoverJob = null; looking = false }
     fun sortDevices() { deviceSort = if (deviceSort == DeviceSort.IP) DeviceSort.NAME else DeviceSort.IP; devices = Devices.sort(devices, deviceSort) }
     fun bleSeen(d: BleDevice) { ble = BleList.fresh(BleList.add(ble, d), clock()) }
     fun bleClear() { ble = emptyList() }

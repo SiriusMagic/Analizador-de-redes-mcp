@@ -218,6 +218,27 @@ class SignalTest {
         assertEquals(Device("1", Role.OTHER), Device("1", Role.OTHER, ""))
     }
 
+    /** «Detener» cancels a search the person started; the list of the last finished search stays. */
+    @Test fun discoverStartsOnlyWhenAskedAndStops() {
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : Reach {
+            override suspend fun alive(ip: String): Boolean { gate.await(); return true }
+            override suspend fun name(ip: String) = ""
+        }
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val values = MapValues()
+        val state = com.zirakusa.redes.ui.RedesState(values, com.zirakusa.redes.data.Runner(com.zirakusa.redes.data.History(values), FakeServer(),
+            com.zirakusa.redes.data.Settings(values)), { Nets.wifi }, { emptyList() }, launch = { block -> scope.launch { block() } }, reach = slow)
+        state.refresh()
+        assertFalse(state.looking); assertTrue(state.devices.isEmpty())                       // nothing on its own
+        state.discover(); assertTrue(state.looking)
+        state.stopDiscover(); assertFalse(state.looking); assertTrue(state.devices.isEmpty())
+        state.discover(); assertTrue(state.looking)                                          // can search again after stopping
+        gate.complete(Unit)
+        assertFalse(state.looking); assertEquals(254, state.devices.size)
+        assertFalse(state.bleListening)
+    }
+
     @Test fun bluetoothList() {
         var l = BleList.add(emptyList(), BleDevice("A", "Reloj", -70, 0))
         l = BleList.add(l, BleDevice("B", "", -50, 1))

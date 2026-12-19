@@ -98,8 +98,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); state.resumes++; permissions(); state.reload(); phone.scan() }
-    override fun onPause() { ble.stop(); super.onPause() }
+    override fun onResume() { super.onResume(); permissions(); state.reload(); phone.scan() }
+    override fun onPause() { ble.stop(); state.bleListening = false; super.onPause() }
     override fun onDestroy() { unregisterReceiver(scans); super.onDestroy() }
 
     private fun permissions() {

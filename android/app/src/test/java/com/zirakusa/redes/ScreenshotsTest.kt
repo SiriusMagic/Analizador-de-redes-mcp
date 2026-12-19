@@ -106,6 +106,10 @@ class ScreenshotsTest {
         state.query = "celular"
         compose.onNodeWithText("Celular · Claro 4G").assertExists(); compose.onNodeWithText("DeUnaNET_5G").assertDoesNotExist()
         state.page = Page.DISCOVER
+        // Nothing starts on its own: the person taps «Buscar».
+        compose.onNodeWithText("Dispositivos (0)").assertExists(); compose.onNodeWithText("Toca «Buscar» para ver los dispositivos de tu red.").assertExists()
+        shot("discover-idle")
+        compose.onNodeWithText("Buscar").performClick()
         compose.onNodeWithText("Dispositivos (6)").assertExists(); compose.onNodeWithText("Portal").assertExists()
         compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("Yo").assertExists()
         compose.onNodeWithText("tele-sala.lan").assertExists(); compose.onNodeWithText("192.168.0.34").assertExists()
@@ -115,6 +119,12 @@ class ScreenshotsTest {
         compose.onNodeWithText("Acceso a dispositivos cercanos").assertExists(); compose.onNodeWithText("Solicitar acceso").assertExists()
         shot("discover-ble-permission")
         state.bleState = BleState.READY
+        compose.onNodeWithText("Toca «Buscar» para escuchar los dispositivos Bluetooth cercanos.").assertExists()
+        compose.onNodeWithText("Buscar").performClick()
+        assert(state.bleListening); compose.onNodeWithText("Detener").assertExists(); compose.onNodeWithText("Escuchando dispositivos cercanos…").assertExists()
+        shot("discover-ble-listening")
+        compose.onNodeWithText("Detener").performClick()
+        assert(!state.bleListening); compose.onNodeWithText("Buscar").assertExists()
         state.bleSeen(BleDevice("C4:7F:00:11:22:33", "Galaxy Buds", -58, t)); state.bleSeen(BleDevice("5A:10:9E:44:55:66", "", -77, t))
         compose.onNodeWithText("Bluetooth").performClick()
         compose.onNodeWithText("Galaxy Buds").assertExists(); compose.onNodeWithText("Genérico").assertExists()

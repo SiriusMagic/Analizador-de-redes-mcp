@@ -16,7 +16,7 @@ import com.zirakusa.redes.data.BleDevice
 enum class BleState { NO_PERMISSION, OFF, UNSUPPORTED, READY }
 
 /**
- * «Descubrir › Bluetooth»: listens to Bluetooth LE adverts nearby while the page is open (never connects, never keeps
+ * «Descubrir › Bluetooth»: listens to Bluetooth LE adverts nearby after the person taps «Buscar», until «Detener» or leaving (never connects, never keeps
  * anything). Android 12+ asks «dispositivos cercanos» (never used for location); before, the location permission.
  */
 class Ble(context: Context) {

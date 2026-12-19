@@ -132,6 +132,10 @@
     <string name="ble_off">El Bluetooth está apagado. Actívalo para ver los dispositivos cercanos.</string>
     <string name="ble_unsupported">Este teléfono no tiene Bluetooth LE.</string>
     <string name="ble_looking">Escuchando dispositivos cercanos…</string>
+    <string name="discover_start">Buscar</string>
+    <string name="discover_stop">Detener</string>
+    <string name="discover_idle">Toca «Buscar» para ver los dispositivos de tu red.</string>
+    <string name="ble_idle">Toca «Buscar» para escuchar los dispositivos Bluetooth cercanos.</string>
     <string name="phone_why">Para ver el operador, la tecnología (4G, 4G+, 5G) y la señal de cada SIM, Android pide el permiso de teléfono. Redes no lee tus llamadas ni tu número.</string>
     <string name="phone_denied">Sin el permiso de teléfono no se pueden leer las SIM. Puedes darlo en los ajustes de la app (Permisos › Teléfono).</string>
     <string name="open_app_settings">Abrir ajustes de la app</string>
