@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { state.cameraAsked = !it; permissions() }
     private lateinit var motion: Motion
     private lateinit var ble: Ble
+    private lateinit var presence: PresenceWatch
     private val scans = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = state.refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +64,8 @@ class MainActivity : ComponentActivity() {
         motion = Motion(this)
         state = RedesState(values, runner, phone::status, phone::lastScan, launch = { block -> lifecycleScope.launch { block() } }, cells = phone::sims,
             signalLog = Live.signal, roaming = Live.roaming(values), meter = Live.latency, reach = Local, model = phone.model(),
-            surveyStore = SurveyStore(java.io.File(filesDir, "surveys")))
+            surveyStore = SurveyStore(java.io.File(filesDir, "surveys")), presence = Live.presence)
+        presence = PresenceWatch(this, phone, Live.presence)
         runner.listener = { p, v, f -> runOnUiThread { state.progress(p, v, f) } }
         McpMode.onChanged = { state.reload() }
         McpMode.load(this)
@@ -73,6 +75,8 @@ class MainActivity : ComponentActivity() {
             appSettings = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
             allowBle = { askBle.launch(ble.permission) },
             bleStart = { state.bleClear(); ble.start { d -> runOnUiThread { state.bleSeen(d) } } }, bleStop = { ble.stop() },
+            presenceStart = { Live.presenceRunning = true; presence.start { state.presenceTick() } },
+            presenceStop = { presence.stop(); Live.presenceRunning = false; state.presenceTick() },
             allowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
             startMotion = { heading, step -> motion.start(heading, step) }, stopMotion = { motion.stop() },
             shareSurvey = { SurveyShare.share(this, it) })
@@ -99,7 +103,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); permissions(); state.reload(); phone.scan() }
-    override fun onPause() { ble.stop(); state.bleListening = false; super.onPause() }
+    override fun onPause() { ble.stop(); state.bleListening = false; presence.stop(); Live.presenceRunning = false; state.motionOn = false; super.onPause() }
     override fun onDestroy() { unregisterReceiver(scans); super.onDestroy() }
 
     private fun permissions() {

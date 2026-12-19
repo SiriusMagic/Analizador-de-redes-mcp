@@ -60,6 +60,7 @@ class LiveData(context: Context) : NetData {
         return com.zirakusa.redes.data.LatencyHosts(values).list().filterNot(com.zirakusa.redes.data.Hosts::fixed)
             .map { Triple(it, addresses[it], pings[it].orEmpty()) }
     }
+    override fun motion() = com.zirakusa.redes.Live.presence.let { MotionNow(com.zirakusa.redes.Live.presenceRunning, it.reading, it.events) }
     override suspend fun latencyTest(count: Int): Pair<List<com.zirakusa.redes.data.Ping>, List<com.zirakusa.redes.data.Ping>> {
         val meter = com.zirakusa.redes.Live.latency
         val runner = com.zirakusa.redes.Tests.runner(values)

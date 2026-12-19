@@ -58,13 +58,14 @@ import com.zirakusa.redes.ui.theme.RedesColors
 
 /**
  * «Descubrir»: the devices on your own network (Wi‑Fi tab: the router is «Portal», this phone «Yo») and the Bluetooth
- * LE ones nearby (listened to only after «Buscar», until «Detener» or leaving the tab). Nothing leaves the phone and nothing is kept.
+ * LE ones nearby (listened to only after «Buscar», until «Detener» or leaving the tab), and «Movimiento (beta)» ([MotionTab]).
+ * Nothing leaves the phone and nothing is kept.
  */
 @Composable fun DiscoverScreen(state: RedesState, actions: AppActions, onBack: (() -> Unit)? = { state.page = Page.MAIN }) = Sheet(stringResource(R.string.discover), onBack = onBack) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Segmented(listOf(stringResource(R.string.wifi), stringResource(R.string.bluetooth)), tab, Modifier.fillMaxWidth()) { tab = it }
-        if (tab == 0) LanTab(state) else BleTab(state, actions)
+        Segmented(listOf(stringResource(R.string.wifi), stringResource(R.string.bluetooth), stringResource(R.string.motion)), tab, Modifier.fillMaxWidth()) { tab = it }
+        when (tab) { 0 -> LanTab(state); 1 -> BleTab(state, actions); else -> MotionTab(state, actions) }
     }
 }
 
@@ -74,9 +75,9 @@ import com.zirakusa.redes.ui.theme.RedesColors
 }
 
 /** «Buscar» / «Detener»: the person starts and stops every search; nothing starts on its own when the tab opens. */
-@Composable private fun SearchButton(running: Boolean, start: () -> Unit, stop: () -> Unit) =
-    if (running) StopButton(stringResource(R.string.discover_stop), stop)
-    else StartButton(stringResource(R.string.discover_start), enabled = true, onClick = start)
+@Composable fun SearchButton(running: Boolean, onStart: () -> Unit, onStop: () -> Unit, start: Int = R.string.discover_start) =
+    if (running) StopButton(stringResource(R.string.discover_stop), onStop)
+    else StartButton(stringResource(start), enabled = true, onClick = onStart)
 
 @Composable private fun StopButton(text: String, onClick: () -> Unit) =
     OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = Look.Rounded, border = BorderStroke(1.dp, Look.Bad)) {

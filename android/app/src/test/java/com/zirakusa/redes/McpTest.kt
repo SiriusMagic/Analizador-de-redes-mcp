@@ -11,6 +11,7 @@ import com.zirakusa.redes.data.Sample
 import com.zirakusa.redes.data.Status
 import com.zirakusa.redes.mcp.Access
 import com.zirakusa.redes.mcp.McpHandler
+import com.zirakusa.redes.mcp.MotionNow
 import com.zirakusa.redes.mcp.NetData
 import com.zirakusa.redes.mcp.Token
 import kotlinx.coroutines.runBlocking
@@ -47,6 +48,8 @@ class McpTest {
         override fun gatewayPings() = pings
         override fun internetPings() = pings.map { it.copy(ms = it.ms?.times(10)) }
         override fun hosts() = listOf(Triple("x.com", "172.66.0.227", pings.map { it.copy(ms = it.ms?.times(20)) }))
+        var motion = MotionNow(false, com.zirakusa.redes.data.PresenceSensor().reading, emptyList())
+        override fun motion() = motion
         override suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> {
             if (busy) throw Busy(); latencyRounds += count
             return List(count) { Ping(it.toLong(), 2.0 + it) } to List(count) { Ping(it.toLong(), if (it == 0) null else 30.0) }
@@ -69,9 +72,9 @@ class McpTest {
 
     @Test fun listsTheTools() {
         assertEquals(listOf("network_status", "network_wifi_nearby", "network_channel_health", "network_speed_history", "network_speed_result", "network_speed_test",
-            "network_signal", "network_latency", "network_latency_test"), names(writer))
+            "network_signal", "network_latency", "network_latency_test", "network_motion"), names(writer))
         assertEquals(listOf("network_status", "network_wifi_nearby", "network_channel_health", "network_speed_history", "network_speed_result", "network_signal",
-            "network_latency"), names(reader))
+            "network_latency", "network_motion"), names(reader))
         assertEquals("redes", rpc(writer, "initialize").getJSONObject("serverInfo").getString("name"))
     }
 
@@ -162,6 +165,27 @@ class McpTest {
         assertEquals("BUSY", code("network_latency_test"))
         data.now = Status(Link.NONE)
         assertEquals("NO_CONNECTION", code("network_latency_test"))
+    }
+
+    /** «Movimiento (beta)»: only read, only while the person runs it; a still room, then someone walking by. */
+    @Test fun motionSensor() {
+        assertEquals("NOT_FOUND", code("network_motion"))
+        val sensor = com.zirakusa.redes.data.PresenceSensor()
+        var t = 1_700_000_200_000
+        repeat(30) { sensor.feed(com.zirakusa.redes.data.Rssi(t, -55 - it % 2)); t += 500 }            // 15 s calm: learned
+        data.motion = MotionNow(true, sensor.reading, sensor.events)
+        val calm = tool("network_motion", JSONObject(), reader).getJSONObject("structuredContent")
+        assertEquals("still", calm.getString("state")); assertEquals(0, calm.getJSONArray("moments").length())
+        listOf(-55, -63, -50, -66, -52, -64, -49, -61).forEach { sensor.feed(com.zirakusa.redes.data.Rssi(t, it)); t += 500 }
+        data.motion = MotionNow(true, sensor.reading, sensor.events)
+        val moving = ok("network_motion", JSONObject().put("limit", 3))
+        assertEquals("motion", moving.getString("state")); assertEquals(100, moving.getInt("motion_level"))
+        assertTrue(moving.getJSONArray("moments").getJSONObject(0).getBoolean("ongoing"))
+        assertTrue(moving.getString("note").contains("not who or what"))
+        assertEquals("BAD_ARGUMENT", code("network_motion", JSONObject().put("limit", 50)))
+        assertEquals("BAD_ARGUMENT", code("network_motion", JSONObject().put("target", "kitchen")))
+        data.motion = MotionNow(false, sensor.reading, sensor.events)                                    // stopped: the moments stay
+        assertEquals("stopped", ok("network_motion").getString("state"))
     }
 
     @Test fun wrongAndPausedTokensAreRefused() = runBlocking {

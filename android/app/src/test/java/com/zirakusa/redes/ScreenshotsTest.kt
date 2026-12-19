@@ -129,6 +129,23 @@ class ScreenshotsTest {
         compose.onNodeWithText("Bluetooth").performClick()
         compose.onNodeWithText("Galaxy Buds").assertExists(); compose.onNodeWithText("Genérico").assertExists()
         shot("discover-bluetooth")
+        // «Movimiento (beta)»: nothing until «Empezar»; then a calm room and someone walking by.
+        compose.onNodeWithText("Movimiento").performClick()
+        compose.onNodeWithText("BETA").assertExists(); compose.onNodeWithText("Empezar").assertExists()
+        shot("discover-motion-idle")
+        compose.onNodeWithText("Empezar").performClick()
+        assert(state.motionOn); compose.onNodeWithText("Detener").assertExists()
+        var at = t
+        fun feed(vararg dbm: Int) = dbm.forEach { state.presence.feed(com.zirakusa.redes.data.Rssi(at, it)); at += 500 }
+        feed(-55, -56); state.presenceTick()
+        compose.onNodeWithText("Aprendiendo la señal…").assertExists()
+        feed(*IntArray(24) { -55 - it % 2 }); state.presenceTick()
+        compose.onNodeWithText("Sin movimiento").assertExists()
+        feed(-55, -63, -50, -66, -52, -64, -49, -61); state.presenceTick()
+        compose.onNodeWithText("Movimiento detectado").assertExists(); compose.onNodeWithText("Movimientos (1)").assertExists()
+        shot("discover-motion")
+        compose.onNodeWithText("Detener").performClick()
+        assert(!state.motionOn); compose.onNodeWithText("Detenido").assertExists()
     }
 
     /** No Wi‑Fi yet: the empty states of Señal (no readings, no roaming) and the phone permission explained. */

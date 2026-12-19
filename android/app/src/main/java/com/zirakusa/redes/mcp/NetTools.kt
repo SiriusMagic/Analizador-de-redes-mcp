@@ -10,7 +10,11 @@ import com.zirakusa.redes.data.Ping
 import com.zirakusa.redes.data.Result
 import com.zirakusa.redes.data.RoamEvent
 import com.zirakusa.redes.data.Sample
+import com.zirakusa.redes.data.PresenceSensor
 import com.zirakusa.redes.data.Status
+import com.zirakusa.redes.data.Stir
+import com.zirakusa.redes.data.StirEvent
+import com.zirakusa.redes.data.StirReading
 import com.zirakusa.redes.data.WifiFactors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,7 +41,12 @@ interface NetData {
     fun hosts(): List<Triple<String, String?, List<Ping>>> = emptyList()
     /** Takes [count] latency rounds now (router and speed.cloudflare.com); [com.zirakusa.redes.data.Busy] while a speed test runs. */
     suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> = emptyList<Ping>() to emptyList()
+    /** «Descubrir › Movimiento (beta)»: only read; the person starts and stops it on the phone. */
+    fun motion(): MotionNow = MotionNow(false, PresenceSensor().reading, emptyList())
 }
+
+/** «Movimiento (beta)» as the tools read it: whether it watches now, what it says and its moments with movement. */
+data class MotionNow(val running: Boolean, val reading: StirReading, val events: List<StirEvent>)
 
 /** An expected failure the AI can read (structuredContent.error.code), never a crash. */
 class ToolFailure(val code: String, message: String) : Exception(message)
@@ -77,6 +86,10 @@ object NetTools {
             "with average, jitter, best, worst and packet loss %.", false, schema(emptyList())),
         Tool("network_latency_test", "Measures latency now: [count] rounds to the router and to speed.cloudflare.com (a few KB of data).", true,
             schema(emptyList(), "count" to prop("integer", "3–20, default 10."))),
+        Tool("network_motion", "Beta motion sensor (Redes › Descubrir › Movimiento), only while the user runs it on the phone: whether the " +
+            "connected Wi‑Fi's signal strength wobbles like when someone moves between the phone and the router (still/maybe/motion, " +
+            "level 0–100) and the last moments with motion. It cannot see, count or identify people or animals.", false,
+            schema(emptyList(), "limit" to prop("integer", "1–20, default 5: how many moments with motion."))),
     )
 
     fun available(access: Access) = tools.filter { !it.write || access == Access.WRITE }
@@ -113,8 +126,29 @@ object NetTools {
                 val (g, i) = try { data.latencyTest(n) } catch (_: com.zirakusa.redes.data.Busy) { throw ToolFailure("BUSY", "A speed test is running on the phone.") }
                 latency(s, g, i, data)
             }
+            "network_motion" -> motion(data, limit(args, 5, 20))
             else -> throw ToolFailure("UNKNOWN_TOOL", "No tool named $name.")
         }
+    }
+
+    private fun motion(data: NetData, limit: Int): JSONObject {
+        val m = data.motion()
+        if (!m.running && m.events.isEmpty()) throw ToolFailure("NOT_FOUND",
+            "The motion sensor is not running: the user starts it on the phone in Redes › Descubrir › Movimiento › Empezar, with the phone lying still.")
+        val r = m.reading
+        val learned = r.stir in setOf(Stir.STILL, Stir.MAYBE, Stir.MOTION)
+        val now = data.now()
+        return JSONObject().put("running", m.running).put("state", if (m.running) r.stir.key else "stopped")
+            .put("motion_level", if (m.running && learned) r.score else JSONObject.NULL)
+            .put("wobble_db", if (m.running && learned) Math.round(r.spreadDb * 10) / 10.0 else JSONObject.NULL)
+            .put("usual_wobble_db", if (learned) Math.round(r.noiseDb * 10) / 10.0 else JSONObject.NULL)
+            .put("moments", JSONArray(m.events.take(limit).map { e ->
+                JSONObject().put("at", Instant.ofEpochMilli(e.start).atZone(data.zone()).toLocalDateTime().withNano(0).toString())
+                    .put("seconds_ago", (now - e.start) / 1000).put("ongoing", e.end == null)
+                    .put("seconds", ((e.end ?: now) - e.start) / 1000).put("peak_level", e.peak)
+            }))
+            .put("note", "Beta, from the Wi‑Fi signal strength only: it says something moved between the phone and the router, " +
+                "not who or what. Moving the phone, a microwave or the router itself can give false alerts.")
     }
 
     private fun status(s: Status, aps: List<AccessPoint>): JSONObject {

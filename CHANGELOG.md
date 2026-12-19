@@ -1,3 +1,17 @@
+# Redes 0.8.3: sensor de movimiento (beta)
+
+- **Descubrir › Movimiento (beta):** con el teléfono quieto, toca **«Empezar»**. Durante unos 10 s aprende cuánto varía
+  sola la señal (RSSI) de tu Wi‑Fi y después la lee dos veces por segundo. Avisa **«Posible movimiento»** o
+  **«Movimiento detectado»** cuando varía bastante más de lo normal, o cuando su nivel cambia y se queda así (alguien de
+  pie en medio). Muestra el nivel de movimiento, la señal del último minuto y la lista de momentos con movimiento.
+  **«Detener»** lo para; también se detiene al cambiar de pestaña o salir de la app.
+- Si el acelerómetro nota que se movió el propio teléfono, lo avisa y vuelve a aprender la señal.
+- **Límites (beta):** solo usa la intensidad de la señal. No ve personas, no las cuenta y no distingue a una persona de un
+  animal (para eso haría falta el CSI del Wi‑Fi, que Android no da a las apps). Puede dar falsos avisos. No pide
+  permisos; nada se guarda ni sale del teléfono.
+- **MCP:** `network_motion` (solo lectura), que dice si el sensor está en marcha, qué detecta ahora y los últimos
+  momentos con movimiento. La IA no puede encenderlo: lo enciende la persona en el teléfono.
+
 # Redes 0.8.2: Descubrir solo cuando tú lo pides
 
 - **Descubrir › Wi‑Fi:** ya no busca solo al abrir la pestaña. Tocas **«Buscar»** para preguntar a tu red y **«Detener»**

@@ -59,7 +59,9 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     private val cells: () -> List<Sim> = { emptyList() }, private val signalLog: SignalLog = SignalLog(),
     private val roaming: Roaming = Roaming(kv), private val meter: LatencyMeter? = null, private val reach: Reach? = null,
     /** «Pixel 8»: this phone, for «Yo» and the path diagram. */
-    val model: String = "", private val clock: () -> Long = System::currentTimeMillis, private val surveyStore: SurveyStore = SurveyStore(null)) {
+    val model: String = "", private val clock: () -> Long = System::currentTimeMillis, private val surveyStore: SurveyStore = SurveyStore(null),
+    /** «Descubrir › Movimiento (beta)»: the sensor the activity feeds (shared with MCP). */
+    val presence: com.zirakusa.redes.data.PresenceSensor = com.zirakusa.redes.data.PresenceSensor()) {
     private val settings = Settings(kv)
     private val latencyHosts = LatencyHosts(kv)
     private val history = History(kv)
@@ -117,6 +119,13 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     /** «Descubrir › Bluetooth» listens only after the person taps «Buscar», until «Detener», leaving the tab or the app. */
     var bleListening by mutableStateOf(false)
     private var discoverJob: kotlinx.coroutines.Job? = null
+    /** «Descubrir › Movimiento (beta)»: watching only after «Empezar», until «Detener», leaving the tab or the app. */
+    var motionOn by mutableStateOf(false)
+    var stir by mutableStateOf(presence.reading); private set
+    var stirHistory by mutableStateOf(emptyList<com.zirakusa.redes.data.Rssi>()); private set
+    var stirEvents by mutableStateOf(emptyList<com.zirakusa.redes.data.StirEvent>()); private set
+    /** Copies what the sensor says now for the screen (after each reading). */
+    fun presenceTick() { stir = presence.reading; stirHistory = presence.history; stirEvents = presence.events }
     /** «Historial de prueba de velocidad»: the search. */
     var query by mutableStateOf("")
     val found get() = HistoryView.search(results, query)

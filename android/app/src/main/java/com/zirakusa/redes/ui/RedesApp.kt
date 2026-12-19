@@ -53,6 +53,9 @@ class AppActions(
     val allowBle: () -> Unit = {},
     val bleStart: () -> Unit = {},
     val bleStop: () -> Unit = {},
+    /** «Descubrir › Movimiento (beta)»: starts and stops watching the Wi‑Fi signal (and the accelerometer). */
+    val presenceStart: () -> Unit = {},
+    val presenceStop: () -> Unit = {},
     /** «Crear nueva exploración»: the camera permission, the steps and the compass, and sharing its picture. */
     val allowCamera: () -> Unit = {},
     val startMotion: (onHeading: (Float) -> Unit, onStep: () -> Unit) -> Unit = { _, _ -> },

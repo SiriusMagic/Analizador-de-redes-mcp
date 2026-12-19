@@ -85,6 +85,14 @@ class Phone(context: Context) {
     fun canPhone() = granted(Manifest.permission.READ_PHONE_STATE)
 
     /** «Samsung Galaxy A54»: the phone's maker and model, for «Yo» and the path diagram. */
+    /** The connected Wi‑Fi's signal now (dBm), for «Movimiento (beta)»; null off Wi‑Fi. No permission needed. */
+    @Suppress("DEPRECATION") // connectionInfo gives the freshest signal strength; nothing else of it is read here.
+    fun rssi(): Int? {
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork ?: return null) ?: return null
+        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
+        return wm?.connectionInfo?.rssi?.takeIf { it in -126..-1 }
+    }
+
     fun model(): String = com.zirakusa.redes.data.Devices.model(Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty())
 
     /**

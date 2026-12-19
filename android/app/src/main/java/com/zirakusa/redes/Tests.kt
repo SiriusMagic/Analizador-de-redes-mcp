@@ -16,12 +16,15 @@ object Tests {
 }
 
 /**
- * The readings of «Señal» shared by the screen and the MCP tools: the signal and latency (only in memory, while Redes
+ * The readings of «Señal» (and «Movimiento») shared by the screen and the MCP tools: the signal and latency (only in memory, while Redes
  * runs) and the one roaming watcher (its log in the phone's preferences).
  */
 object Live {
     val signal = SignalLog()
     val latency = LatencyMeter(Local, LatencyLog())
+    /** «Descubrir › Movimiento (beta)»: the sensor the screen runs and network_motion reads ([running] while it watches). */
+    val presence = com.zirakusa.redes.data.PresenceSensor()
+    @Volatile var presenceRunning = false
     @Volatile private var roam: Roaming? = null
     fun roaming(values: KeyValues): Roaming = roam ?: synchronized(this) { roam ?: Roaming(values).also { roam = it } }
 }
