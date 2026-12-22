@@ -10,6 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -108,8 +116,15 @@ import kotlin.math.ln
             }
         }
     }
+    if (!running) state.last?.let { r ->
+        val es = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "es"
+        OutlinedButton({ actions.shareText(com.zirakusa.redes.data.ShareText.of(r, r.network, java.time.ZoneId.systemDefault(), es)) }, Modifier.fillMaxWidth(), shape = Look.Rounded) {
+            Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Text(stringResource(R.string.share_result), Modifier.padding(start = 8.dp))
+        }
+    }
     if (state.failed) Text(stringResource(R.string.test_failed), color = Look.Bad, fontSize = 15.sp)
-    StartButton(stringResource(if (running) R.string.measuring else R.string.start_test), enabled = state.canTest) { state.startTest() }
+    StartButton(stringResource(if (running) R.string.measuring else R.string.start_test), enabled = state.canTest) { state.askTest() }
+    if (state.meteredAsk) MeteredDialog(state)
     ServerPicker(state.last?.server.orEmpty())
     // «Entre dispositivos»: the local network's own speed, phone to phone (no internet).
     Group { Item(stringResource(R.string.lan_speed), stringResource(R.string.lan_speed_hint), onClick = { state.page = Page.LAN_SPEED }) }
@@ -121,10 +136,25 @@ import kotlin.math.ln
 @Composable private fun ResultsPage(state: RedesState, zone: ZoneId) {
     if (state.results.isEmpty()) return FamiliaEmptyState(Icons.Outlined.Speed, stringResource(R.string.empty_tests_title),
         stringResource(R.string.no_results), actionLabel = stringResource(R.string.start_test).takeIf { state.canTest },
-        onAction = { state.startTest() })
+        onAction = { state.askTest() })
     val top = HistoryView.top(state.results)
     state.results.take(10).forEach { TestCard(it, top, state.model, zone) }
     Group { Item(stringResource(R.string.history_all, state.results.size), null, onClick = { state.query = ""; state.page = Page.HISTORY }) }
+}
+
+/** «Red con datos limitados»: how much the test may use, «Probar igual» or «Cancelar», and «No volver a preguntar». */
+@Composable private fun MeteredDialog(state: RedesState) {
+    var dontAsk by rememberSaveable { mutableStateOf(false) }
+    AlertDialog({ state.meteredAnswer(false, false) },
+        confirmButton = { TextButton({ state.meteredAnswer(true, dontAsk) }) { Text(stringResource(R.string.metered_go)) } },
+        dismissButton = { TextButton({ state.meteredAnswer(false, false) }) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.metered_title)) },
+        text = { Column {
+            Text(stringResource(R.string.metered_text, state.budgetMb))
+            Row(Modifier.padding(top = 12.dp).clickable { dontAsk = !dontAsk }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(dontAsk, { dontAsk = it }); Text(stringResource(R.string.metered_dont_ask))
+            }
+        } })
 }
 
 fun num(v: Double) = if (v < 100) String.format(Locale.ROOT, "%.1f", v).replace('.', ',') else v.toInt().toString()

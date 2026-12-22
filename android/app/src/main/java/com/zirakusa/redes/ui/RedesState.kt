@@ -64,7 +64,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
-enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT, LATENCY, DEVICE, LAN_SPEED, AP_COMPARE }
+enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT, LATENCY, DEVICE, LAN_SPEED, AP_COMPARE, CHANNEL }
 
 /**
  * The only owner of Redes' state: the connection now, the networks nearby, the speed test running (phase, live speed,
@@ -342,7 +342,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         lanPhase = Phase.PING; lanLive = 0.0; lanFraction = 0f; lanFailed = false; lanLast = null
         launch {
             try {
-                val r = LanSpeedTest(d(peer, own), clock = clock).run(peer.name) { p, v, f -> lanPhase = if (p == Phase.DONE) null else p; if (p != Phase.PING) lanLive = v; lanFraction = f }
+                val r = LanSpeedTest(d(peer, own), clock = clock).run(peer.name, peer.ip) { p, v, f -> lanPhase = if (p == Phase.DONE) null else p; if (p != Phase.PING) lanLive = v; lanFraction = f }
                 lanLast = lanHistory.add(r); lanResults = lanHistory.list()
             } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; lanFailed = true } finally { lanPhase = null }
         }
@@ -373,6 +373,27 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         if (p != Phase.PING) live = value
         fraction = f
     }
+
+    /** «Red con datos limitados»: the warning shown before a test the person starts on a metered network. */
+    var meteredAsk by mutableStateOf(false); private set
+
+    /** «Iniciar»: on a network with limited data it first asks (unless «No volver a preguntar» was chosen). */
+    fun askTest() {
+        if (!canTest || runner.running) return
+        if (status.metered && !settings.meteredOk) { meteredAsk = true; return }
+        startTest()
+    }
+    fun meteredAnswer(go: Boolean, dontAsk: Boolean) {
+        meteredAsk = false
+        if (go && dontAsk) settings.meteredOk = true
+        if (go) startTest()
+    }
+    /** How many MB the test may use now (for the warning). */
+    val budgetMb get() = (settings.budget(status.metered) shr 20).toInt()
+
+    // ——— «Salud del canal › canal» ———
+    var channelOpen by mutableStateOf<Pair<com.zirakusa.redes.data.Band, Int>?>(null); private set
+    fun openChannel(band: com.zirakusa.redes.data.Band, channel: Int) { channelOpen = band to channel; page = Page.CHANNEL }
 
     fun startTest() {
         if (!canTest || runner.running) return

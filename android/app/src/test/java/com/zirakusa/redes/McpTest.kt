@@ -59,9 +59,10 @@ class McpTest {
         override fun notices() = noticesOn to noticeList
         var motion = MotionNow(false, com.zirakusa.redes.data.PresenceSensor().reading, emptyList())
         override fun motion() = motion
-        override suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> {
+        override suspend fun latencyTest(count: Int): com.zirakusa.redes.mcp.LatencyRun {
             if (busy) throw Busy(); latencyRounds += count
-            return List(count) { Ping(it.toLong(), 2.0 + it) } to List(count) { Ping(it.toLong(), if (it == 0) null else 30.0) }
+            return com.zirakusa.redes.mcp.LatencyRun(List(count) { Ping(it.toLong(), 2.0 + it) }, List(count) { Ping(it.toLong(), if (it == 0) null else 30.0) },
+                List(count) { Ping(it.toLong(), 4.0) })
         }
     }
     private val writer = Token("red_" + "w".repeat(40), Access.WRITE)
@@ -156,6 +157,7 @@ class McpTest {
         assertEquals("x.com", typed.getString("host")); assertEquals("172.66.0.227", typed.getString("address")); assertEquals(60.0, typed.getDouble("average_ms"), 0.0)
         val t = ok("network_latency_test", JSONObject().put("count", 4))
         assertEquals(4, t.getJSONObject("router").getInt("readings")); assertEquals(25, t.getJSONObject("internet").getInt("loss_percent"))
+        assertEquals("192.168.1.1", t.getJSONObject("dns").getString("server")); assertEquals(4.0, t.getJSONObject("dns").getDouble("average_ms"), 0.0)
         assertEquals(4, data.latencyRounds)
 
         assertEquals("BAD_ARGUMENT", code("network_signal", JSONObject().put("minutes", 0)))
@@ -227,9 +229,12 @@ class McpTest {
 
     @Test fun lanSpeedApCompareDnsAndNotices() {
         assertEquals("NOT_FOUND", code("network_lan_speed"))
-        data.lanRuns = listOf(com.zirakusa.redes.data.LanResult(1_700_000_000_000, "Redes Pixel 8", 312.0, 288.0, 3.2, 0.5))
+        data.lanRuns = listOf(com.zirakusa.redes.data.LanResult(1_700_000_000_000, "Redes Teléfono de prueba", 312.0, 288.0, 3.2, 0.5, "192.168.1.30"),
+            com.zirakusa.redes.data.LanResult(1_699_000_000_000, com.zirakusa.redes.data.Peer.TYPED, 90.0, 80.0, 4.0, 1.0, "192.168.1.31"))
         val l = ok("network_lan_speed", JSONObject().put("limit", 1))
-        assertEquals(312.0, l.getJSONArray("tests").getJSONObject(0).getDouble("download_mbps"), 0.0); assertEquals("Redes Pixel 8", l.getJSONArray("tests").getJSONObject(0).getString("peer"))
+        assertEquals(312.0, l.getJSONArray("tests").getJSONObject(0).getDouble("download_mbps"), 0.0); assertEquals("Redes Teléfono de prueba", l.getJSONArray("tests").getJSONObject(0).getString("peer"))
+        val typed = ok("network_lan_speed").getJSONArray("tests").getJSONObject(1)                // a typed phone: a label, its address apart
+        assertEquals("IP escrita", typed.getString("peer")); assertEquals("192.168.1.31", typed.getString("address"))
         assertEquals("BAD_ARGUMENT", code("network_lan_speed", JSONObject().put("peer", "192.168.1.30:4000")))     // the AI never picks a phone
 
         data.around = Nets.around + com.zirakusa.redes.data.AccessPoint("Casa", "aa:bb:cc:00:00:09", 5180, -45, com.zirakusa.redes.data.Security.WPA2, 80, 5210)

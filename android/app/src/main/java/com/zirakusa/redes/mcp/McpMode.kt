@@ -65,7 +65,7 @@ class LiveData(context: Context) : NetData {
     override fun dnsPings() = com.zirakusa.redes.Live.latency.log.dns.list()
     override fun notices() = com.zirakusa.redes.data.Settings(values).notices to com.zirakusa.redes.data.NoticeLog(values).list()
     override fun motion() = com.zirakusa.redes.Live.presence.let { MotionNow(com.zirakusa.redes.Live.presenceRunning, it.reading, it.events) }
-    override suspend fun latencyTest(count: Int): Pair<List<com.zirakusa.redes.data.Ping>, List<com.zirakusa.redes.data.Ping>> {
+    override suspend fun latencyTest(count: Int): LatencyRun {
         val meter = com.zirakusa.redes.Live.latency
         val runner = com.zirakusa.redes.Tests.runner(values)
         val from = now()
@@ -75,6 +75,6 @@ class LiveData(context: Context) : NetData {
             meter.once(phone.status(), runner.running, saver = false)
             kotlinx.coroutines.delay(500)
         }
-        return meter.log.gateway.list().filter { it.at >= from } to meter.log.internet.list().filter { it.at >= from }
+        return LatencyRun(meter.log.gateway.list().filter { it.at >= from }, meter.log.internet.list().filter { it.at >= from }, meter.log.dns.list().filter { it.at >= from })
     }
 }

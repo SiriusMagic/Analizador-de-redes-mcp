@@ -90,7 +90,8 @@ class MainActivity : ComponentActivity() {
             shareSurvey = { SurveyShare.share(this, it) },
             lanStart = ::startPeers,
             lanStop = { peers.stop(); state.listenPort = 0 },
-            notices = ::setNotices)
+            notices = ::setNotices,
+            shareText = { text -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) })
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is
         // shown, and each second on «Latencia de red» (with the hosts the person added).
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
                 BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
                     when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT, Page.LATENCY, Page.DEVICE, Page.LAN_SPEED,
-                        Page.AP_COMPARE -> state.page = Page.MAIN
+                        Page.AP_COMPARE, Page.CHANNEL -> state.page = Page.MAIN
                         Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)

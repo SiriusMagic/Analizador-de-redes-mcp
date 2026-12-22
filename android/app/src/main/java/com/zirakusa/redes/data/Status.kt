@@ -59,6 +59,8 @@ class Settings(private val kv: KeyValues) {
     /** «Ahorro de datos»: on mobile data the test uses at most 30 MB instead of 120. */
     var saver: Boolean get() = flag("saver", true); set(v) = setFlag("saver", v)
     /** «Avisos de conexión»: off by default; the person turns them on in Ajustes. */
+    /** «No volver a preguntar» in the warning before a test on a network with limited data. */
+    var meteredOk: Boolean get() = flag("metered_ok", false); set(v) = setFlag("metered_ok", v)
     var notices: Boolean get() = flag("notices", false); set(v) = setFlag("notices", v)
     var theme: String? get() = kv.get("theme"); set(v) = kv.put("theme", v)
     var accent: String? get() = kv.get("accent"); set(v) = kv.put("accent", v)

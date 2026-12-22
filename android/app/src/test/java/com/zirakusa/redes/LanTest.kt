@@ -188,7 +188,7 @@ class LanTest {
             override suspend fun name(ip: String) = if (ip.endsWith(".41")) "galaxy-s23" else ""
         }
         val voices = object : LanVoices {
-            override suspend fun mdns(ms: Long) = listOf(LanHint("192.168.1.60", Source.MDNS, "Redes Pixel 8", DeviceKind.REDES, "${Mdns.REDES} :41234"))
+            override suspend fun mdns(ms: Long) = listOf(LanHint("192.168.1.60", Source.MDNS, "Redes Teléfono de prueba", DeviceKind.REDES, "${Mdns.REDES} :41234"))
             override suspend fun ssdp(own: String, ms: Long) = listOf(LanHint("192.168.1.1", Source.SSDP, "Router", DeviceKind.ROUTER))
             override suspend fun netbios(ip: String): LanHint? { synchronized(asked) { asked += ip }; return if (ip.endsWith(".40")) LanHint(ip, Source.NETBIOS, "SALA-PC") else null }
             override suspend fun snmp(ip: String): LanHint? = null

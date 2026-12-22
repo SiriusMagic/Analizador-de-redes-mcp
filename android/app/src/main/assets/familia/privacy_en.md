@@ -20,7 +20,7 @@
 - Notifications (Android 13+): only if you turn on «Connection notices» (off by default).
 
 ## Arka
-- IPC connection with Gateway Hub (off by default): only if you turn it on can Arka (signed with the same key) read, inside the phone, your connection, tests, signal, latency and the last device search (without addresses). With write access it can start a speed or latency test; it can never scan or test an address the AI picks. No ports, no relay and no internet.
+- IPC connection with Gateway Hub (off by default): only if you turn it on can Arka (signed with the same key) read, inside the phone, your connection, tests, signal, latency and the last device search. Arka sees the local addresses of your router, your DNS server, the hosts you typed and the other phone of a test between devices; never the addresses of the other devices found in a search. With write access it can start a speed or latency test; it can never scan or test an address the AI picks. No ports, no relay and no internet.
 
 ## Feedback and links
 - Feedback and suggestions: {app} prepares the report and you choose which app sends it. With «Shake to report» a screenshot is kept in the app's temporary storage; it only leaves if you share it.

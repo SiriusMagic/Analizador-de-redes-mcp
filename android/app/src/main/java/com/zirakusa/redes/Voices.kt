@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
  * the /24, and UPnP descriptions only from an address of the /24 ([Ssdp.safeLocation]), with no redirects.
  */
 class Voices(context: Context) : LanVoices {
+    private companion object { const val DESCRIBE_MS = 3_000L }
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
 
     override suspend fun mdns(ms: Long): List<LanHint> {
@@ -70,21 +71,25 @@ class Voices(context: Context) : LanVoices {
                 }
             }
         }
+        // All descriptions together never take more than [DESCRIBE_MS]: after that, only the SSDP answer is kept.
+        val stop = System.currentTimeMillis() + DESCRIBE_MS
         answers.mapNotNull { (ip, h) ->
             val url = Ssdp.safeLocation(h["location"], own)?.takeIf { Ssdp.host(it) == ip }
-            val info = url?.let { describe(it) }
+            val info = url?.takeIf { System.currentTimeMillis() < stop }?.let { describe(it, stop) }
             if (info == null) LanHint(ip, Source.SSDP, "", null, h["server"].orEmpty().take(60))
             else LanHint(ip, Source.SSDP, info.name, info.kind, listOf(info.maker, info.model).filter { it.isNotBlank() }.joinToString(" · "))
         }
     }
 
-    /** A UPnP description from the /24: plain http, no redirects, 1.5 s, at most 64 KB. */
-    private fun describe(url: String): UpnpInfo? = runCatching {
+    /** A UPnP description from the /24: plain http, no redirects, at most 1.5 s each and never past [stop], at most 64 KB. */
+    private fun describe(url: String, stop: Long): UpnpInfo? = runCatching {
+        val left = (stop - System.currentTimeMillis()).coerceAtMost(1_500).toInt()
+        if (left <= 0) return@runCatching null
         val c = URL(url).openConnection() as HttpURLConnection
-        c.instanceFollowRedirects = false; c.connectTimeout = 1_500; c.readTimeout = 1_500; c.useCaches = false
+        c.instanceFollowRedirects = false; c.connectTimeout = left; c.readTimeout = left; c.useCaches = false
         try {
             if (c.responseCode != 200) return@runCatching null
-            val bytes = c.inputStream.use { it.readNBytesCompat(64 * 1024) }
+            val bytes = c.inputStream.use { it.readNBytesCompat(64 * 1024, minOf(stop, System.currentTimeMillis() + 1_500)) }
             UpnpInfo.parse(String(bytes, Charsets.UTF_8))
         } finally { c.disconnect() }
     }.getOrNull()
@@ -113,9 +118,11 @@ class Voices(context: Context) : LanVoices {
     }
 }
 
-private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+private fun java.io.InputStream.readNBytesCompat(max: Int, until: Long): ByteArray {
     val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)
-    while (out.size() < max) { val n = read(buf, 0, minOf(buf.size, max - out.size())); if (n < 0) break; out.write(buf, 0, n) }
+    while (out.size() < max) {
+        if (System.currentTimeMillis() > until) error("Too slow")
+        val n = read(buf, 0, minOf(buf.size, max - out.size())); if (n < 0) break; out.write(buf, 0, n) }
     return out.toByteArray()
 }
 

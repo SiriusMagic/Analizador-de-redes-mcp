@@ -358,4 +358,13 @@
     <string name="dns_not_local">El DNS no está en tu red (o hay DNS privado): no se mide.</string>
     <string name="notices_permission">Para mostrar avisos, Android pide permiso de notificaciones.</string>
     <string name="compare_title">Comparar AP</string>
+    <string name="share_result">Compartir resultado</string>
+    <string name="metered_title">Red con datos limitados</string>
+    <string name="metered_go">Probar igual</string>
+    <string name="metered_text">Esta red cobra o limita los datos. La prueba descarga y sube datos de relleno; tope en MB: %1$d.</string>
+    <string name="metered_dont_ask">No volver a preguntar</string>
+    <string name="channel_on">En este canal</string>
+    <string name="channel_interfering">Canales vecinos que lo pisan</string>
+    <string name="channel_none">Ninguna.</string>
+    <string name="channel_note">Las redes de canales vecinos ocupan parte de este canal con su ancho; mientras más fuertes, más estorban.</string>
 </resources>

@@ -152,7 +152,7 @@ fun netColor(ap: AccessPoint, ownBssid: String?) =
                 val bands = filter?.let { listOf(it) } ?: Band.entries.filter { (counts[it] ?: 0) > 0 || own?.band == it }.ifEmpty { listOf(Band.B24) }
                 bands.forEach { b ->
                     SectionTitle(b.label)
-                    Card { ChannelHealthList.of(state.nearby, b, own).forEachIndexed { i, h -> if (i > 0) Divider(); HealthRow(h) } }
+                    Card { ChannelHealthList.of(state.nearby, b, own).forEachIndexed { i, h -> if (i > 0) Divider(); HealthRow(h) { state.openChannel(b, h.channel) } } }
                 }
             }
         }
@@ -210,7 +210,7 @@ fun netColor(ap: AccessPoint, ownBssid: String?) =
     }
 
 /** «Canal 6 · 3 redes», its load as a bar and its grade («Excelente»…). */
-@Composable private fun HealthRow(h: ChannelHealth) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun HealthRow(h: ChannelHealth, open: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.width(92.dp)) {
         Text(stringResource(R.string.channel_is, "${h.channel}"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = RedesColors.Text)
         Text(pluralStringResource(R.plurals.channel_networks, h.networks, h.networks), style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted)

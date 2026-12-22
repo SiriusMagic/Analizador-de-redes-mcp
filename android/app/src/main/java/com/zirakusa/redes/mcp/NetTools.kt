@@ -48,7 +48,7 @@ interface NetData {
     /** «Latencia de red» › the hosts the person added on the phone, in their order, with their readings and addresses (only read). */
     fun hosts(): List<Triple<String, String?, List<Ping>>> = emptyList()
     /** Takes [count] latency rounds now (router and speed.cloudflare.com); [com.zirakusa.redes.data.Busy] while a speed test runs. */
-    suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> = emptyList<Ping>() to emptyList()
+    suspend fun latencyTest(count: Int): LatencyRun = LatencyRun(emptyList(), emptyList())
     /** «Descubrir › Movimiento (beta)»: only read; the person starts and stops it on the phone. */
     fun motion(): MotionNow = MotionNow(false, PresenceSensor().reading, emptyList())
     /** «Descubrir › Wi‑Fi»: the person's last search and checks (only read; MCP never starts one). */
@@ -60,6 +60,9 @@ interface NetData {
     /** «Avisos de conexión»: whether they are on and the last ones shown. */
     fun notices(): Pair<Boolean, List<Notice>> = false to emptyList()
 }
+
+/** The readings of one network_latency_test: router, Internet and the local DNS (empty when it is not local). */
+data class LatencyRun(val gateway: List<Ping>, val internet: List<Ping>, val dns: List<Ping> = emptyList())
 
 /** «Movimiento (beta)» as the tools read it: whether it watches now, what it says and its moments with movement. */
 data class MotionNow(val running: Boolean, val reading: StirReading, val events: List<StirEvent>)
@@ -100,7 +103,8 @@ object NetTools {
         Tool("network_latency", "Latency recorded while «Señal» or «Latencia de red» was open: to the router (local network), to Internet " +
             "(speed.cloudflare.com) and to the hosts the user added on the phone (only the user adds them), " +
             "with average, jitter, best, worst and packet loss %.", false, schema(emptyList())),
-        Tool("network_latency_test", "Measures latency now: [count] rounds to the router and to speed.cloudflare.com (a few KB of data).", true,
+        Tool("network_latency_test", "Measures latency now: [count] rounds to the router, to speed.cloudflare.com (a few KB of data) and to the phone's " +
+            "own DNS server when it is on the local network.", true,
             schema(emptyList(), "count" to prop("integer", "3–20, default 10."))),
         Tool("network_motion", "Beta motion sensor (Redes › Descubrir › Movimiento), only while the user runs it on the phone: whether the " +
             "connected Wi‑Fi's signal strength wobbles like when someone moves between the phone and the router (still/maybe/motion, " +
@@ -157,8 +161,8 @@ object NetTools {
                 val n = range(args, "count", 10, 3..20)
                 val s = data.status()
                 if (s.link == Link.NONE) throw ToolFailure("NO_CONNECTION", "The phone has no connection now.")
-                val (g, i) = try { data.latencyTest(n) } catch (_: com.zirakusa.redes.data.Busy) { throw ToolFailure("BUSY", "A speed test is running on the phone.") }
-                latency(s, g, i, data)
+                val run = try { data.latencyTest(n) } catch (_: com.zirakusa.redes.data.Busy) { throw ToolFailure("BUSY", "A speed test is running on the phone.") }
+                latency(s, run.gateway, run.internet, data).put("dns", DnsPacket.server(s)?.let { stats(run.dns).put("server", it) } ?: JSONObject.NULL)
             }
             "network_motion" -> motion(data, limit(args, 5, 20))
             "network_devices" -> devices(data, limit(args, 50, 100))
@@ -172,7 +176,7 @@ object NetTools {
                 val all = data.lanTests()
                 if (all.isEmpty()) throw ToolFailure("NOT_FOUND", "No tests between phones yet: the user opens Redes › Velocidad › Entre dispositivos on two phones of the same Wi‑Fi.")
                 JSONObject().put("total", all.size).put("tests", JSONArray(all.take(n).map { r ->
-                    JSONObject().put("at", time(r.at, data)).put("peer", r.peer).put("download_mbps", r.down).put("upload_mbps", r.up)
+                    JSONObject().put("at", time(r.at, data)).put("peer", r.peer).put("address", r.address.ifBlank { JSONObject.NULL }).put("download_mbps", r.down).put("upload_mbps", r.up)
                         .put("ping_ms", r.ping).put("jitter_ms", r.jitter)
                 })).put("note", "Both phones on the same access point: each byte crosses the air twice, so about half of one hop.")
             }
@@ -342,11 +346,12 @@ object NetTools {
         return o
     }
 
+    private fun stats(p: List<Ping>) = LatencyStats.of(p).let { t ->
+        JSONObject().put("readings", t.count).put("average_ms", t.average ?: JSONObject.NULL).put("jitter_ms", t.jitter ?: JSONObject.NULL)
+            .put("min_ms", t.min ?: JSONObject.NULL).put("max_ms", t.max ?: JSONObject.NULL).put("loss_percent", t.lossPercent)
+    }
+
     private fun latency(s: Status, g: List<Ping>, i: List<Ping>, data: NetData): JSONObject {
-        fun stats(p: List<Ping>) = LatencyStats.of(p).let { t ->
-            JSONObject().put("readings", t.count).put("average_ms", t.average ?: JSONObject.NULL).put("jitter_ms", t.jitter ?: JSONObject.NULL)
-                .put("min_ms", t.min ?: JSONObject.NULL).put("max_ms", t.max ?: JSONObject.NULL).put("loss_percent", t.lossPercent)
-        }
         return JSONObject().put("router", stats(g).put("address", s.gateway)).put("internet", stats(i).put("host", "speed.cloudflare.com"))
             .put("hosts", JSONArray(data.hosts().map { (name, address, p) -> stats(p).put("host", name).put("address", address ?: JSONObject.NULL) }))
             .put("at", Instant.ofEpochMilli(data.now()).atZone(data.zone()).toLocalDateTime().withNano(0).toString())

@@ -87,7 +87,7 @@ class LatencyMeter(private val pinger: Pinger, val log: LatencyLog, private val 
         if (status.link == Link.NONE) return false
         val n = synchronized(flying) { round++ }
         val jobs = buildList<Pair<String, suspend () -> Unit>> {
-            if (Lan.isLocal(status.gateway)) add(GATEWAY to { log.gateway.add(Ping(clock(), pinger.gateway(status.gateway))) })
+            if (Lan.own(status)?.let { Lan.sameNet(status.gateway, it) } == true) add(GATEWAY to { log.gateway.add(Ping(clock(), pinger.gateway(status.gateway))) })
             DnsPacket.server(status)?.let { d -> add(DNS to { log.dns.add(Ping(clock(), pinger.dns(d))) }) }
             if (internetDue(n, status.metered, saver) && !speedTestRunning) {
                 add(INTERNET to { log.internet.add(Ping(clock(), pinger.internet())) })

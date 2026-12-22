@@ -258,3 +258,36 @@ private val compareColors = listOf(Look.Blue, Color(0xFFB07CFF), Color(0xFF4FC3F
         Text(stringResource(R.string.compare_note), color = RedesColors.Muted, fontSize = 13.sp)
     }
 }
+
+/** «Salud del canal › Canal N»: the networks on that channel and those of nearby channels whose width spills over it. */
+@Composable fun ChannelScreen(state: RedesState) {
+    val (band, ch) = state.channelOpen ?: (com.zirakusa.redes.data.Band.B24 to 1)
+    val d = com.zirakusa.redes.data.ChannelDetail.of(state.nearby, band, ch)
+    val own = state.status.wifi?.bssid
+    Sheet("${band.label} · " + stringResource(R.string.channel_is, "$ch"), onBack = { state.page = Page.MAIN }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            @Composable fun list(title: Int, aps: List<com.zirakusa.redes.data.AccessPoint>) {
+                SectionTitle(stringResource(title) + " (${aps.size})")
+                Group {
+                    if (aps.isEmpty()) Text(stringResource(R.string.channel_none), Modifier.padding(20.dp), color = RedesColors.Muted)
+                    aps.forEachIndexed { i, ap ->
+                        if (i > 0) Divider()
+                        Row(Modifier.fillMaxWidth().clickable { state.openAp(ap) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(state.apName(ap).ifBlank { stringResource(R.string.hidden_network) }, Modifier.weight(1f, fill = false), maxLines = 1, color = RedesColors.Text)
+                                    if (own != null && ap.bssid.equals(own, true)) Badge(stringResource(R.string.connected), Look.Good)
+                                }
+                                Text(stringResource(R.string.channel_is, "${ap.channel}") + " · ${ap.widthMhz} MHz", color = RedesColors.Muted, fontSize = 13.sp)
+                            }
+                            Text("${ap.dbm} dBm", color = levelTone(com.zirakusa.redes.data.SignalLevel.of(ap.dbm)))
+                        }
+                    }
+                }
+            }
+            list(R.string.channel_on, d.on)
+            list(R.string.channel_interfering, d.interfering)
+            Text(stringResource(R.string.channel_note), color = RedesColors.Muted, fontSize = 13.sp)
+        }
+    }
+}

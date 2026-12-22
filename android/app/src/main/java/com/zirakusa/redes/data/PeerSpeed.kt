@@ -20,6 +20,8 @@ import java.io.OutputStream
 object PeerProtocol {
     const val HELLO = "REDES/1"
     const val MAX_BYTES = 2L shl 30
+    /** No connection streams or swallows filler for longer than this, whatever the other side does. */
+    const val MAX_MS = 15_000L
     const val BLOCK = 64 * 1024
     private const val MAX_LINE = 32
 
@@ -36,7 +38,8 @@ object PeerProtocol {
     }
 
     /** The listening side of one connection (blocking; the app runs it on its own thread and closes the socket after). */
-    fun serve(input: InputStream, output: OutputStream) {
+    fun serve(input: InputStream, output: OutputStream, clock: () -> Long = System::currentTimeMillis) {
+        val end = clock() + MAX_MS
         when (readLine(input)) {
             "$HELLO PING" -> {
                 output.write("PONG\n".toByteArray()); output.flush()
@@ -45,12 +48,12 @@ object PeerProtocol {
             "$HELLO DOWN" -> {
                 val block = ByteArray(BLOCK)
                 var sent = 0L
-                while (sent < MAX_BYTES) { output.write(block); sent += BLOCK }
+                while (sent < MAX_BYTES && clock() < end) { output.write(block); sent += BLOCK }
             }
             "$HELLO UP" -> {
                 val block = ByteArray(BLOCK)
                 var got = 0L
-                while (got < MAX_BYTES) { val n = input.read(block); if (n < 0) break; got += n }
+                while (got < MAX_BYTES && clock() < end) { val n = input.read(block); if (n < 0) break; got += n }
             }
             else -> Unit
         }
@@ -68,6 +71,8 @@ fun interface PeerDial { fun open(): PeerLink }
 /** The other phone found with mDNS ([Mdns.REDES]) or typed: its name, address and port. */
 data class Peer(val name: String, val ip: String, val port: Int) {
     companion object {
+        /** The name of a phone typed by its address («IP escrita»); its address goes apart, as hosts do. */
+        const val TYPED = "IP escrita"
         /**
          * «192.168.1.30:41234» typed by the person, only when that address is on the phone's own /24 ([own]); null else.
          */
@@ -75,7 +80,7 @@ data class Peer(val name: String, val ip: String, val port: Int) {
             val t = text.trim()
             val ip = t.substringBefore(':'); val port = t.substringAfter(':', "").toIntOrNull() ?: return null
             if (port !in 1024..65535 || !Lan.sameNet(ip, own) || ip == own) return null
-            return Peer(ip, ip, port)
+            return Peer(TYPED, ip, port)
         }
     }
 }
@@ -86,10 +91,10 @@ object PeerGuard {
 }
 
 /** A finished test between two phones. */
-data class LanResult(val at: Long, val peer: String, val down: Double, val up: Double, val ping: Double, val jitter: Double) {
-    fun json(): JSONObject = JSONObject().put("at", at).put("peer", peer).put("down", down).put("up", up).put("ping", ping).put("jitter", jitter)
+data class LanResult(val at: Long, val peer: String, val down: Double, val up: Double, val ping: Double, val jitter: Double, val address: String = "") {
+    fun json(): JSONObject = JSONObject().put("at", at).put("peer", peer).put("down", down).put("up", up).put("ping", ping).put("jitter", jitter).put("ip", address)
     companion object {
-        fun from(o: JSONObject) = LanResult(o.getLong("at"), o.optString("peer"), o.getDouble("down"), o.getDouble("up"), o.getDouble("ping"), o.getDouble("jitter"))
+        fun from(o: JSONObject) = LanResult(o.getLong("at"), o.optString("peer"), o.getDouble("down"), o.getDouble("up"), o.getDouble("ping"), o.getDouble("jitter"), o.optString("ip"))
     }
 }
 
@@ -111,7 +116,7 @@ class LanHistory(private val kv: KeyValues) {
 class LanSpeedTest(private val dial: PeerDial, private val ms: Long = 5_000, private val streams: Int = 2, private val pings: Int = 6,
     private val clock: () -> Long = System::currentTimeMillis) {
 
-    suspend fun run(peer: String, progress: (Phase, Double, Float) -> Unit = { _, _, _ -> }): LanResult = withContext(Dispatchers.IO) {
+    suspend fun run(peer: String, address: String = "", progress: (Phase, Double, Float) -> Unit = { _, _, _ -> }): LanResult = withContext(Dispatchers.IO) {
         progress(Phase.PING, 0.0, 0f)
         val times = ArrayList<Double>()
         dial.open().use { link ->
@@ -139,7 +144,7 @@ class LanSpeedTest(private val dial: PeerDial, private val ms: Long = 5_000, pri
         }
         check(down > 0 || up > 0) { "No data moved" }
         progress(Phase.DONE, down, 1f)
-        LanResult(clock(), peer, SpeedMath.round(down), SpeedMath.round(up), Math.round(ping * 10) / 10.0, Math.round(SpeedMath.jitter(times) * 10) / 10.0)
+        LanResult(clock(), peer, SpeedMath.round(down), SpeedMath.round(up), Math.round(ping * 10) / 10.0, Math.round(SpeedMath.jitter(times) * 10) / 10.0, address)
     }
 
     /** [streams] connections at once, each moving blocks with [one] until [ms] passed; the speed without the first second. */

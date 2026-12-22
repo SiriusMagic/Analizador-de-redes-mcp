@@ -53,9 +53,9 @@ class PeerTest {
         val other = FakePhone()
         val phases = HashSet<Phase>()
         val r = LanSpeedTest(other, ms = 300, streams = 2, pings = 4)
-            .run("Redes Pixel 8") { p, _, _ -> phases += p }
+            .run("Redes Teléfono de prueba") { p, _, _ -> phases += p }
         assertTrue(r.down > 0); assertTrue(r.up > 0); assertTrue(r.ping >= 0)
-        assertEquals("Redes Pixel 8", r.peer)
+        assertEquals("Redes Teléfono de prueba", r.peer)
         assertEquals(1 + 2 + 2, other.opened)                                   // one for the pings, two each way
         assertTrue(phases.containsAll(listOf(Phase.PING, Phase.DONE)))
     }
@@ -79,11 +79,19 @@ class PeerTest {
         assertFalse(PeerGuard.accept("192.168.2.30", "192.168.1.23"))
         assertFalse(PeerGuard.accept("8.8.8.8", "192.168.1.23"))
         assertFalse(PeerGuard.accept("192.168.1.23", "192.168.1.23"))
-        assertEquals(Peer("192.168.1.30", "192.168.1.30", 41234), Peer.typed(" 192.168.1.30:41234 ", "192.168.1.23"))
+        assertEquals(Peer(Peer.TYPED, "192.168.1.30", 41234), Peer.typed(" 192.168.1.30:41234 ", "192.168.1.23"))
         assertNull(Peer.typed("192.168.1.30", "192.168.1.23"))                 // the port is needed
         assertNull(Peer.typed("192.168.1.30:80", "192.168.1.23"))              // only high (random) ports
         assertNull(Peer.typed("1.1.1.1:41234", "192.168.1.23"))
         assertNull(Peer.typed("phone.local:41234", "192.168.1.23"))
+    }
+
+    @Test fun theListeningSideStopsAfterItsTimeCap() {
+        var t = 0L
+        val endless = object : java.io.OutputStream() { var n = 0L; override fun write(b: Int) { n++ }
+            override fun write(b: ByteArray, off: Int, len: Int) { n += len; t += 1_000 } }      // each block «takes» 1 s
+        PeerProtocol.serve(ByteArrayInputStream("REDES/1 DOWN\n".toByteArray()), endless) { t }
+        assertTrue(t <= PeerProtocol.MAX_MS + 1_000); assertTrue(endless.n <= 16L * PeerProtocol.BLOCK)
     }
 
     @Test fun historyOfTestsBetweenPhones() {
@@ -126,6 +134,33 @@ class PeerTest {
         track.observe(1, rows); track.observe(2, rows)
         assertEquals(2, track.of("AA:BB:CC:00:00:02").size)
         track.observe(3, emptyList()); assertTrue(track.of("aa:bb:cc:00:00:02").isEmpty())
+    }
+
+    @Test fun channelDetailAndShareText() {
+        val d = com.zirakusa.redes.data.ChannelDetail.of(Nets.around, com.zirakusa.redes.data.Band.B24, 6)
+        assertEquals(listOf("Vecino", "Casa"), d.on.map { it.ssid })                  // strongest first
+        assertEquals(listOf("Tienda"), d.interfering.map { it.ssid })                  // channel 5 spills over 6; 11 does not
+        val five = com.zirakusa.redes.data.ChannelDetail.of(Nets.crowd, com.zirakusa.redes.data.Band.B5, 36)
+        assertEquals(listOf("KAPAK_RAYMI", "CHALAN_5G"), five.on.map { it.ssid })
+        assertTrue(five.interfering.isEmpty())                                         // 40 MHz on 44 (5210–5250) does not reach 36
+        val ch44 = com.zirakusa.redes.data.ChannelDetail.of(Nets.crowd, com.zirakusa.redes.data.Band.B5, 44)
+        assertEquals(listOf("Ropita"), ch44.on.map { it.ssid }); assertEquals(listOf("KAPAK_RAYMI"), ch44.interfering.map { it.ssid })   // 80 MHz from 36 covers 44
+        val r = com.zirakusa.redes.data.Result(1, 1_700_000_000_000, 92.44, 18.06, 11.0, 2.0, com.zirakusa.redes.data.Link.WIFI, "Casa", "UIO")
+        val es = com.zirakusa.redes.data.ShareText.of(r, "Casa", java.time.ZoneOffset.UTC, es = true)
+        assertEquals("Redes · 2023-11-14 22:13:20 · Casa\n↓ 92,4 Mbps  ↑ 18,1 Mbps\nLatencia 11 ms · fluctuación 2 ms", es)
+        assertTrue(com.zirakusa.redes.data.ShareText.of(r, "", java.time.ZoneOffset.UTC, es = false).contains("Ping 11 ms"))
+    }
+
+    @Test fun routerOnlyOnTheOwnSlash24() = runBlocking {
+        val asked = ArrayList<String>()
+        val pinger = object : Pinger {
+            override suspend fun gateway(address: String): Double? { asked += address; return 1.0 }
+            override suspend fun internet() = 20.0
+        }
+        val meter = LatencyMeter(pinger, LatencyLog(), clock = { 5L })
+        meter.once(Nets.wifi.copy(gateway = "10.0.0.1"), speedTestRunning = false, saver = false)    // private, but not the /24
+        meter.once(Nets.wifi, speedTestRunning = false, saver = false)
+        assertEquals(listOf("192.168.1.1"), asked)
     }
 
     @Test fun dnsQuestionAndAnswer() {

@@ -65,7 +65,7 @@ class NewScreensTest {
     private fun state(): RedesState {
         val runner = Runner(History(values), FakeServer(), Settings(values), seconds = 1)
         return RedesState(values, runner, { Nets.wifi }, { Nets.around + com.zirakusa.redes.data.AccessPoint("Casa", "aa:bb:cc:00:00:09", 5180, -45,
-            com.zirakusa.redes.data.Security.WPA2, 80, 5210) }, launch = { block -> runBlocking { block() } }, reach = HomeReach(), model = "Pixel 8",
+            com.zirakusa.redes.data.Security.WPA2, 80, 5210) }, launch = { block -> runBlocking { block() } }, reach = HomeReach(), model = "Teléfono de prueba",
             voices = HomeVoices(), probe = { _, port -> port == 631 || port == 80 }, devicePinger = { 3.0 }, dial = { _, _ -> Pipes() })
     }
 
@@ -89,6 +89,27 @@ class NewScreensTest {
         assertEquals(listOf(80, 631), s.lan.note("192.168.1.40")!!.ports!!.open)
     }
 
+    /** On a metered network «Iniciar» asks first; «Cancelar» runs nothing, «No volver a preguntar» is remembered. */
+    @Test fun meteredWarningAndShare() {
+        val runner = Runner(History(values), FakeServer(), Settings(values), seconds = 1)
+        val s = RedesState(values, runner, { Nets.mobile }, launch = { block -> runBlocking { block() } })
+        s.refresh()
+        var shared = ""
+        compose.setContent { RedesTheme(s.themeMode, s.accent) { RedesApp(s, AppActions(shareText = { shared = it })) } }
+        compose.onNodeWithText("Iniciar prueba de velocidad").performClick()
+        compose.onNodeWithText("Red con datos limitados").assertExists()
+        shot("metered")
+        compose.onNodeWithText("Cancelar").performClick()
+        assertTrue(s.results.isEmpty())
+        compose.onNodeWithText("Iniciar prueba de velocidad").performClick()
+        compose.onNodeWithText("No volver a preguntar").performClick()
+        compose.onNodeWithText("Probar igual").performClick()
+        compose.waitUntil(20_000) { s.results.isNotEmpty() }
+        assertTrue(Settings(values).meteredOk)
+        compose.onNodeWithText("Compartir resultado").performClick()
+        assertTrue(shared.startsWith("Redes · ") && "Mbps" in shared)
+    }
+
     @Test fun betweenPhonesAndCompare() {
         val s = state(); s.refresh()
         var listening: String? = null
@@ -97,8 +118,8 @@ class NewScreensTest {
         compose.waitForIdle()
         assertEquals("192.168.1.23", listening)
         compose.onNodeWithText("192.168.1.23:41234").assertExists()
-        s.peerFound(Peer("Redes Galaxy A54", "192.168.1.30", 40000))
-        compose.onNodeWithText("Redes Galaxy A54").performClick()
+        s.peerFound(Peer("Redes Teléfono de prueba", "192.168.1.30", 40000))
+        compose.onNodeWithText("Redes Teléfono de prueba").performClick()
         compose.waitUntil(10_000) { s.lanResults.isNotEmpty() }
         assertTrue(s.lanResults.first().down > 0)
         shot("lan-speed")
@@ -108,6 +129,10 @@ class NewScreensTest {
         s.openCompare()
         compose.onNodeWithText("Comparar AP").assertExists(); compose.onNodeWithText("Mejor").assertExists()
         shot("compare")
+        // A channel's page from «Salud del canal».
+        s.openChannel(com.zirakusa.redes.data.Band.B24, 6)
+        compose.onNodeWithText("En este canal (2)").assertExists(); compose.onNodeWithText("Canales vecinos que lo pisan (1)").assertExists()
+        shot("channel")
         s.page = Page.SETTINGS
         compose.onNodeWithText("Avisos de conexión").performClick()
         assertTrue(s.notices)

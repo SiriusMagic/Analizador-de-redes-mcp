@@ -66,6 +66,8 @@ class AppActions(
     val lanStop: () -> Unit = {},
     /** «Avisos de conexión»: turns them on (asking Android for the notifications permission) or off. */
     val notices: ((Boolean) -> Unit)? = null,
+    /** «Compartir»: a result as plain text to the app the person picks. */
+    val shareText: (String) -> Unit = {},
 )
 
 /** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir), or a page over it. */
@@ -80,6 +82,7 @@ class AppActions(
         Page.DEVICE -> return com.zirakusa.redes.ui.screens.DeviceScreen(state)
         Page.LAN_SPEED -> return com.zirakusa.redes.ui.screens.LanSpeedScreen(state, actions)
         Page.AP_COMPARE -> return com.zirakusa.redes.ui.screens.CompareScreen(state)
+        Page.CHANNEL -> return com.zirakusa.redes.ui.screens.ChannelScreen(state)
         Page.MAIN -> Unit
     }
     Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().background(RedesColors.Background)) {

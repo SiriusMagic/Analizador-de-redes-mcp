@@ -86,7 +86,7 @@ class ScreenshotsTest {
         var wifi = Nets.office.copy(rxMbps = 780, txMbps = 650)
         val meter = LatencyMeter(SteadyPinger(), LatencyLog()) { t }
         val state = RedesState(values, runner, { Nets.officeStatus.copy(wifi = wifi, dns = listOf("192.168.0.1")) }, { Nets.crowd },
-            launch = { block -> runBlocking { block() } }, roaming = roaming, meter = meter, reach = HomeReach(), model = "Samsung Galaxy A54", clock = { t })
+            launch = { block -> runBlocking { block() } }, roaming = roaming, meter = meter, reach = HomeReach(), model = "Teléfono de prueba", clock = { t })
         state.canName = true
         repeat(140) { i ->
             wifi = wifi.copy(dbm = -60 - (i / 10 % 4) * 3 - (i % 3)); state.refresh(); runBlocking { state.measureLatency() }; t += 2_000
@@ -97,7 +97,7 @@ class ScreenshotsTest {
         compose.onNodeWithText("Roaming de punto de acceso").assertExists()
         shot("signal")
         tab("Velocidad")
-        compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("AS27947").assertExists()
+        compose.onNodeWithText("Teléfono de prueba").assertExists(); compose.onNodeWithText("AS27947").assertExists()
         compose.onNodeWithText("190.152.10.20").assertExists(); compose.onNodeWithText("Disponible").assertExists()
         shot("speed-path")
         state.page = Page.HISTORY
@@ -111,7 +111,7 @@ class ScreenshotsTest {
         shot("discover-idle")
         compose.onNodeWithText("Buscar").performClick()
         compose.onNodeWithText("Dispositivos (6)").assertExists(); compose.onNodeWithText("Portal").assertExists()
-        compose.onNodeWithText("Samsung Galaxy A54").assertExists(); compose.onNodeWithText("Yo").assertExists()
+        compose.onNodeWithText("Teléfono de prueba").assertExists(); compose.onNodeWithText("Yo").assertExists()
         compose.onNodeWithText("tele-sala.lan").assertExists(); compose.onNodeWithText("192.168.0.34").assertExists()
         shot("discover-wifi")
         state.bleState = BleState.NO_PERMISSION
@@ -177,10 +177,10 @@ class ScreenshotsTest {
         val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { status },
             { listOf(AccessPoint("Rimtel", "aa:bb:cc:00:00:09", 2412, -49, Security.WPA2, 20), AccessPoint("Lejos", "44:00:00:00:00:01", 2412, -92, Security.WPA2, 20)) },
             cells = { listOf(Sim(1, "Claro EC", CellTech.G4, -97), Sim(2, "Movistar", CellTech.G4_PLUS, -93)) }, meter = meter,
-            launch = { block -> runBlocking { block() } }, model = "Infinix GT 30 Pro", clock = { t })
+            launch = { block -> runBlocking { block() } }, model = "Teléfono de prueba", clock = { t })
         state.canName = true; state.canScan = true; state.canPhone = true; state.refresh(); runBlocking { state.measureLatency() }
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }
-        compose.onNodeWithText("Infinix GT 30 Pro").assertExists(); compose.onNodeWithText("192.168.1.232").assertExists()
+        compose.onNodeWithText("Teléfono de prueba").assertExists(); compose.onNodeWithText("192.168.1.232").assertExists()
         compose.onNodeWithText("Justo").assertExists(); compose.onNodeWithText("Espectro").assertExists()
         compose.onNodeWithText("SIM 1").assertExists(); compose.onNodeWithText("SIM 2").assertExists()
         compose.onNodeWithText("Latencia de red").assertExists(); compose.onNodeWithText("9 ms").assertExists(); compose.onNodeWithText("39 ms").assertExists()
@@ -207,7 +207,7 @@ class ScreenshotsTest {
         h.add(Result(0, t - 3_600_000, 41.5, 12.2, 38.0, 6.0, Link.WIFI, "Rimtel", "UIO"))
         val state = RedesState(values, Runner(h, FakeServer(), Settings(values)), status, { emptyList() },
             cells = { listOf(Sim(1, "Claro EC", CellTech.G4, claro), Sim(2, "Movistar", CellTech.G4_PLUS, -90)) }, meter = meter,
-            launch = { block -> runBlocking { block() } }, model = "Infinix GT 30 Pro", clock = { t })
+            launch = { block -> runBlocking { block() } }, model = "Teléfono de prueba", clock = { t })
         state.canName = true; state.canPhone = true
         repeat(100) { i -> wifi = rimtel.copy(dbm = if (i < 60) -50 else -53 - i % 3); claro = -96 - i / 30; state.refresh(); runBlocking { state.measureLatency() }; t += 2_000 }
         compose.setContent { RedesTheme(state.themeMode, state.accent) { RedesApp(state) } }

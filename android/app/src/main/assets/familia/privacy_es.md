@@ -20,7 +20,7 @@
 - Notificaciones (Android 13+): solo si enciendes «Avisos de conexión» (apagados de fábrica).
 
 ## Arka
-- Conexión IPC con Gateway Hub (apagada de fábrica): solo si la enciendes, Arka (firmada con la misma clave) puede leer dentro del teléfono tu conexión, pruebas, señal, latencia y la última búsqueda de dispositivos (sin direcciones). Con acceso de escritura puede iniciar una prueba de velocidad o de latencia; nunca puede escanear ni probar una dirección que elija la IA. Sin puertos, sin relevo y sin internet.
+- Conexión IPC con Gateway Hub (apagada de fábrica): solo si la enciendes, Arka (firmada con la misma clave) puede leer dentro del teléfono tu conexión, pruebas, señal, latencia y la última búsqueda de dispositivos. Arka ve las direcciones locales de tu router, de tu servidor DNS, de los hosts que escribiste y del otro teléfono de una prueba entre dispositivos; nunca las direcciones de los demás dispositivos encontrados en una búsqueda. Con acceso de escritura puede iniciar una prueba de velocidad o de latencia; nunca puede escanear ni probar una dirección que elija la IA. Sin puertos, sin relevo y sin internet.
 
 ## Opiniones y enlaces
 - Opiniones y sugerencias: {app} prepara el informe y tú eliges con qué aplicación enviarlo. Con «Agitar para reportar» se guarda una captura de la pantalla en la memoria temporal de la app; solo sale si tú la compartes.

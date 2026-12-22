@@ -129,3 +129,35 @@ class NoticeLog(private val kv: KeyValues) {
     fun clear() = kv.put(KEY, null)
     companion object { const val MAX = 20; private const val KEY = "notices" }
 }
+
+/** «Salud del canal › un canal»: the networks on it and those whose width spills over it. Pure. */
+data class ChannelDetail(val band: Band, val channel: Int, val on: List<AccessPoint>, val interfering: List<AccessPoint>) {
+    companion object {
+        /** A network's span in MHz: its (bonded) centre ± half its width; on 2.4 GHz each one spreads 22 MHz. */
+        private fun span(ap: AccessPoint): Pair<Double, Double> {
+            val half = if (ap.band == Band.B24) 11.0 else maxOf(ap.widthMhz, 20) / 2.0
+            val c = Spectrum.center(ap).toDouble()
+            return c - half to c + half
+        }
+
+        fun of(aps: List<AccessPoint>, band: Band, channel: Int): ChannelDetail {
+            val mhz = Spectrum.mhz(band, channel).toDouble()
+            val half = if (band == Band.B24) 11.0 else 10.0
+            val inBand = aps.filter { it.band == band }
+            val on = inBand.filter { it.channel == channel }.sortedByDescending { it.dbm }
+            val near = inBand.filter { it.channel != channel && span(it).let { (lo, hi) -> hi > mhz - half && lo < mhz + half } }.sortedByDescending { it.dbm }
+            return ChannelDetail(band, channel, on, near)
+        }
+    }
+}
+
+/** «Compartir»: a speed test as plain text, for the share sheet (no address, no place of the server beyond its code). */
+object ShareText {
+    fun of(r: Result, network: String, zone: java.time.ZoneId, es: Boolean): String {
+        val at = java.time.Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime().withNano(0).toString().replace('T', ' ')
+        fun n(v: Double) = SpeedMath.round(v).let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.let { if (es) it.replace('.', ',') else it }
+        val where = network.ifBlank { r.network }.let { if (it.isBlank()) "" else " · $it" }
+        return if (es) "Redes · $at$where\n↓ ${n(r.down)} Mbps  ↑ ${n(r.up)} Mbps\nLatencia ${n(r.ping)} ms · fluctuación ${n(r.jitter)} ms"
+        else "Redes · $at$where\n↓ ${n(r.down)} Mbps  ↑ ${n(r.up)} Mbps\nPing ${n(r.ping)} ms · jitter ${n(r.jitter)} ms"
+    }
+}
