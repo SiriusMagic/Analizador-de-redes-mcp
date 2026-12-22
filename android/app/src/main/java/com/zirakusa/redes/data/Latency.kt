@@ -15,6 +15,8 @@ interface Pinger {
     suspend fun internet(): Double?
     /** A host the person typed in «Latencia de red» (never one from the AI): its address and the time of a TCP knock. */
     suspend fun host(name: String): HostAnswer = HostAnswer(null, null)
+    /** The phone's DNS server ([server] is always a local one, see [DnsPacket.server]): the time of one answer. */
+    suspend fun dns(server: String): Double? = null
 }
 
 /** What a typed host said: the address its name gave (null: not found) and the time (null: lost). */
@@ -43,6 +45,8 @@ data class LatencyStats(val count: Int, val average: Double?, val jitter: Double
 class LatencyLog(private val capacity: Int = 90) {
     val gateway = Ring<Ping>(capacity)
     val internet = Ring<Ping>(capacity)
+    /** The phone's DNS server, when it is on the local network ([DnsPacket.server]). */
+    val dns = Ring<Ping>(capacity)
     private val hosts = HashMap<String, Ring<Ping>>()
     private val addresses = HashMap<String, String>()
 
@@ -52,7 +56,7 @@ class LatencyLog(private val capacity: Int = 90) {
     @Synchronized fun note(name: String, address: String) { addresses[name] = address }
     /** Forgets the hosts no longer in the list. */
     @Synchronized fun keep(names: Collection<String>) { hosts.keys.retainAll(names.toSet()); addresses.keys.retainAll(names.toSet()) }
-    @Synchronized fun clear() { gateway.clear(); internet.clear(); hosts.clear(); addresses.clear() }
+    @Synchronized fun clear() { gateway.clear(); internet.clear(); dns.clear(); hosts.clear(); addresses.clear() }
 }
 
 /**
@@ -84,6 +88,7 @@ class LatencyMeter(private val pinger: Pinger, val log: LatencyLog, private val 
         val n = synchronized(flying) { round++ }
         val jobs = buildList<Pair<String, suspend () -> Unit>> {
             if (Lan.isLocal(status.gateway)) add(GATEWAY to { log.gateway.add(Ping(clock(), pinger.gateway(status.gateway))) })
+            DnsPacket.server(status)?.let { d -> add(DNS to { log.dns.add(Ping(clock(), pinger.dns(d))) }) }
             if (internetDue(n, status.metered, saver) && !speedTestRunning) {
                 add(INTERNET to { log.internet.add(Ping(clock(), pinger.internet())) })
                 hosts.filterNot(Hosts::fixed).distinct().take(Hosts.MAX).forEach { h ->
@@ -101,6 +106,7 @@ class LatencyMeter(private val pinger: Pinger, val log: LatencyLog, private val 
     companion object {
         const val GATEWAY = "@gateway"
         const val INTERNET = "@internet"
+        const val DNS = "@dns"
         fun internetDue(round: Int, metered: Boolean, saver: Boolean) = !(metered && saver) || round % 5 == 0
     }
 }
@@ -127,6 +133,19 @@ object Lan {
         val p = parts(ip)?.takeIf { isLocal(ip) } ?: return emptyList()
         return (1..254).map { "${p[0]}.${p[1]}.${p[2]}.$it" }
     }
+
+    /**
+     * [ip] is a device of the phone's own /24: a private IPv4 with the same first three numbers as [own] and a last one
+     * from 1 to 254 (never the network's or the broadcast address). The only targets of a ping, a port check or a
+     * phone-to-phone test.
+     */
+    fun sameNet(ip: String, own: String): Boolean {
+        val a = parts(ip) ?: return false; val b = parts(own) ?: return false
+        return isLocal(ip) && isLocal(own) && a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] in 1..254
+    }
+
+    /** The phone's own private IPv4 of [s], or null. */
+    fun own(s: Status): String? = s.addresses.firstOrNull { parts(it) != null && isLocal(it) }
 
     /** A number to sort addresses in order (192.168.1.9 before 192.168.1.10). */
     fun order(ip: String): Long = parts(ip)?.fold(0L) { acc, n -> acc * 256 + n } ?: Long.MAX_VALUE

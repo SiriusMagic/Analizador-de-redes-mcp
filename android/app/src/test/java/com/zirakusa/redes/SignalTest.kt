@@ -173,14 +173,14 @@ class SignalTest {
         repeat(10) { yield() }                                                                     // let the knocks start and the quick ones answer
         assertEquals(setOf("router", "internet", "x.com"), asked.toSet())
         assertEquals(1, meter.log.gateway.size); assertEquals(1, meter.log.hostPings()["x.com"]!!.size)
-        assertEquals(2, shown)                                                                     // router and x.com, without waiting
+        assertEquals(3, shown)                                                                     // router, the local DNS and x.com, without waiting
         assertTrue(meter.inFlight(LatencyMeter.INTERNET)); assertTrue(meter.busy)
         asked.clear()
         assertTrue(meter.once(Nets.wifi, false, false, listOf("x.com")))                           // the next tick: Internet still waiting
         assertEquals(listOf("router", "x.com"), asked)
         assertEquals(2, meter.log.gateway.size); assertEquals(0, meter.log.internet.size)
         slow.complete(31.0); first.join()
-        assertEquals(31.0, meter.log.internet.last()!!.ms!!, 0.0); assertEquals(3, shown); assertFalse(meter.busy)   // Internet shown when it came
+        assertEquals(31.0, meter.log.internet.last()!!.ms!!, 0.0); assertEquals(4, shown); assertFalse(meter.busy)   // Internet shown when it came
     }
 
     @Test fun localNetworkMaths() {
