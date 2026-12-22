@@ -213,7 +213,7 @@ private val compareColors = listOf(Look.Blue, Color(0xFFB07CFF), Color(0xFF4FC3F
  * «Señal › Comparar puntos de acceso»: up to four access points (first, those of your own network in every band) with
  * their signal over time, distance and channel load; the best one marked. Tap a network below to add or take it out.
  */
-@Composable fun CompareScreen(state: RedesState, now: Long = state.now()) = Sheet(stringResource(R.string.compare), onBack = { state.page = Page.MAIN }) {
+@Composable fun CompareScreen(state: RedesState, now: Long = state.now()) = Sheet(stringResource(R.string.compare_title), onBack = { state.page = Page.MAIN }) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val rows = state.apRows
         val chosen = state.apChosen.orEmpty()

@@ -326,7 +326,7 @@
     <string name="device_gone">This device is no longer on the list. Search again.</string>
     <string name="ping_start">Ping (10 times)</string>
     <string name="ports_common">Common ports</string>
-    <string name="ports_start">Check %1$d common ports</string>
+    <string name="ports_start">Check common ports (%1$d)</string>
     <string name="ports_checking">Checking %1$d of %2$d…</string>
     <string name="ports_none">No common port open.</string>
     <string name="ports_silent">It answered on none: it may have a firewall.</string>
@@ -356,4 +356,5 @@
     <string name="latency_dns">DNS server</string>
     <string name="dns_not_local">The DNS is not on your network (or private DNS is on): not measured.</string>
     <string name="notices_permission">To show notices, Android asks for the notifications permission.</string>
+    <string name="compare_title">Compare APs</string>
 </resources>

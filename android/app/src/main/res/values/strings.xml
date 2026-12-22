@@ -327,7 +327,7 @@
     <string name="device_gone">Este dispositivo ya no está en la lista. Vuelve a buscar.</string>
     <string name="ping_start">Hacer ping (10 veces)</string>
     <string name="ports_common">Puertos comunes</string>
-    <string name="ports_start">Revisar %1$d puertos comunes</string>
+    <string name="ports_start">Revisar puertos comunes (%1$d)</string>
     <string name="ports_checking">Revisando %1$d de %2$d…</string>
     <string name="ports_none">Ningún puerto común abierto.</string>
     <string name="ports_silent">No respondió en ninguno: puede tener un cortafuegos.</string>
@@ -357,4 +357,5 @@
     <string name="latency_dns">Servidor DNS</string>
     <string name="dns_not_local">El DNS no está en tu red (o hay DNS privado): no se mide.</string>
     <string name="notices_permission">Para mostrar avisos, Android pide permiso de notificaciones.</string>
+    <string name="compare_title">Comparar AP</string>
 </resources>

@@ -1,0 +1,116 @@
+package com.zirakusa.redes
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.zirakusa.redes.data.DeviceKind
+import com.zirakusa.redes.data.History
+import com.zirakusa.redes.data.LanHint
+import com.zirakusa.redes.data.LanResult
+import com.zirakusa.redes.data.LanVoices
+import com.zirakusa.redes.data.MapValues
+import com.zirakusa.redes.data.Peer
+import com.zirakusa.redes.data.PeerDial
+import com.zirakusa.redes.data.PeerLink
+import com.zirakusa.redes.data.PeerProtocol
+import com.zirakusa.redes.data.Reach
+import com.zirakusa.redes.data.Runner
+import com.zirakusa.redes.data.Settings
+import com.zirakusa.redes.data.Source
+import com.zirakusa.redes.ui.AppActions
+import com.zirakusa.redes.ui.Page
+import com.zirakusa.redes.ui.RedesApp
+import com.zirakusa.redes.ui.RedesState
+import com.zirakusa.redes.ui.theme.RedesTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+
+/** The pages of 1.0.0, painted and tapped: a device's page (ping, common ports), «Entre dispositivos» and «Comparar». */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "es-w411dp-h1400dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NewScreensTest {
+    @get:Rule val compose = createComposeRule()
+    private val values = MapValues()
+    private fun shot(name: String) { compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/redes-$name.png") }
+
+    private class HomeReach : Reach {
+        override suspend fun alive(ip: String) = ip.substringAfterLast('.').toInt() in setOf(40, 77)
+        override suspend fun name(ip: String) = ""
+    }
+    private class HomeVoices : LanVoices {
+        override suspend fun mdns(ms: Long) = listOf(LanHint("192.168.1.40", Source.MDNS, "Impresora Sala", DeviceKind.PRINTER, "_ipp._tcp :631"))
+        override suspend fun netbios(ip: String) = if (ip.endsWith(".77")) LanHint(ip, Source.NETBIOS, "LAPTOP-ANA", null, "CASA") else null
+    }
+    private class Pipes : PeerDial {
+        override fun open(): PeerLink {
+            val a = PipedOutputStream(); val ai = PipedInputStream(a, 1 shl 16); val b = PipedOutputStream(); val bi = PipedInputStream(b, 1 shl 16)
+            Thread { runCatching { PeerProtocol.serve(ai, b) }; runCatching { b.close() } }.apply { isDaemon = true }.start()
+            return PeerLink(bi, a) { runCatching { a.close() }; runCatching { bi.close() } }
+        }
+    }
+
+    private fun state(): RedesState {
+        val runner = Runner(History(values), FakeServer(), Settings(values), seconds = 1)
+        return RedesState(values, runner, { Nets.wifi }, { Nets.around + com.zirakusa.redes.data.AccessPoint("Casa", "aa:bb:cc:00:00:09", 5180, -45,
+            com.zirakusa.redes.data.Security.WPA2, 80, 5210) }, launch = { block -> runBlocking { block() } }, reach = HomeReach(), model = "Pixel 8",
+            voices = HomeVoices(), probe = { _, port -> port == 631 || port == 80 }, devicePinger = { 3.0 }, dial = { _, _ -> Pipes() })
+    }
+
+    @Test fun devicePage() {
+        val s = state(); s.refresh()
+        compose.setContent { RedesTheme(s.themeMode, s.accent) { RedesApp(s) } }
+        s.page = Page.DISCOVER
+        compose.onNodeWithText("Buscar").performClick()
+        compose.onNodeWithText("Impresora Sala").assertExists(); compose.onNodeWithText("LAPTOP-ANA").assertExists()
+        compose.onNodeWithText("Impresora Sala").performClick()
+        assertEquals(Page.DEVICE, s.page)
+        compose.onNodeWithText("_ipp._tcp :631", substring = true).assertExists()
+        compose.onNodeWithText("Revisar puertos comunes (23)").performClick()
+        compose.onNodeWithText("ipp").assertExists(); compose.onNodeWithText("http").assertExists()
+        compose.onNodeWithText("Hacer ping (10 veces)").performClick()
+        compose.onNodeWithText("0 %").assertExists()
+        shot("device")
+        compose.onNodeWithText("Revisar puertos comunes (23)").performClick()                       // too soon: says so, checks nothing
+        compose.onNodeWithText("Espera", substring = true).assertExists()
+        assertTrue(Live.lan.devices.isEmpty())                                                     // the test's own memory, not the app's
+        assertEquals(listOf(80, 631), s.lan.note("192.168.1.40")!!.ports!!.open)
+    }
+
+    @Test fun betweenPhonesAndCompare() {
+        val s = state(); s.refresh()
+        var listening: String? = null
+        compose.setContent { RedesTheme(s.themeMode, s.accent) { RedesApp(s, AppActions(lanStart = { listening = it; s.listenPort = 41234 }, lanStop = { listening = null })) } }
+        s.page = Page.LAN_SPEED
+        compose.waitForIdle()
+        assertEquals("192.168.1.23", listening)
+        compose.onNodeWithText("192.168.1.23:41234").assertExists()
+        s.peerFound(Peer("Redes Galaxy A54", "192.168.1.30", 40000))
+        compose.onNodeWithText("Redes Galaxy A54").performClick()
+        compose.waitUntil(10_000) { s.lanResults.isNotEmpty() }
+        assertTrue(s.lanResults.first().down > 0)
+        shot("lan-speed")
+        s.page = Page.MAIN
+        compose.waitForIdle()
+        assertEquals(null, listening)                                                              // leaving the page stops listening
+        s.openCompare()
+        compose.onNodeWithText("Comparar AP").assertExists(); compose.onNodeWithText("Mejor").assertExists()
+        shot("compare")
+        s.page = Page.SETTINGS
+        compose.onNodeWithText("Avisos de conexión").performClick()
+        assertTrue(s.notices)
+        assertEquals(LanResult::class, s.lanResults.first()::class)
+    }
+}

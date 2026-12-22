@@ -50,10 +50,10 @@ class DeviceCheck(private val clock: () -> Long = System::currentTimeMillis) {
     /** ms to wait before [ip] can be checked again (0: now). */
     @Synchronized fun waitFor(ip: String): Long = last[ip]?.let { (it + COOLDOWN_MS - clock()).coerceAtLeast(0) } ?: 0
 
-    @Synchronized private fun take(ip: String, own: String) {
+    @Synchronized private fun take(ip: String, own: String, cooldown: Boolean) {
         if (!Lan.sameNet(ip, own)) throw CheckRefused(CheckRefusal.NOT_LOCAL)
         if (running) throw CheckRefused(CheckRefusal.BUSY)
-        val wait = waitFor(ip)
+        val wait = if (cooldown) waitFor(ip) else 0
         if (wait > 0) throw CheckRefused(CheckRefusal.TOO_SOON, wait)
         running = true
     }
@@ -62,7 +62,7 @@ class DeviceCheck(private val clock: () -> Long = System::currentTimeMillis) {
 
     /** [CommonPorts] of [ip]; [each] says how many are done. */
     suspend fun ports(ip: String, own: String, probe: PortProbe, gapMs: Long = GAP_MS, each: (Int) -> Unit = {}): PortReport {
-        take(ip, own)
+        take(ip, own, cooldown = true)
         try {
             val gate = Semaphore(PARALLEL)
             var done = 0
@@ -84,7 +84,7 @@ class DeviceCheck(private val clock: () -> Long = System::currentTimeMillis) {
 
     /** [count] pings to [ip], one every [gapMs]; [each] gets every reading as it comes. */
     suspend fun ping(ip: String, own: String, pinger: DevicePinger, count: Int = PINGS, gapMs: Long = 500, each: (Ping) -> Unit = {}): LatencyStats {
-        take(ip, own)
+        take(ip, own, cooldown = false) // ten pings half a second apart are their own limit
         try {
             val all = ArrayList<Ping>()
             repeat(count) { i ->

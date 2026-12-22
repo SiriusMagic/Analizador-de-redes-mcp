@@ -40,7 +40,11 @@ object Notices {
         if (!on) { callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }; callback = null; return }
         if (callback != null) return
         val phone = Phone(app)
-        val cb = object : ConnectivityManager.NetworkCallback(if (Build.VERSION.SDK_INT >= 31) FLAG_INCLUDE_LOCATION_INFO else 0) {
+        // Android 12+ hides the access point from callbacks unless asked to include it (still only with the location permission).
+        val cb = if (Build.VERSION.SDK_INT >= 31) object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check(app, phone)
+            override fun onLost(network: Network) = check(app, phone)
+        } else object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check(app, phone)
             override fun onLost(network: Network) = check(app, phone)
         }
@@ -57,7 +61,7 @@ object Notices {
     private fun show(app: Context, n: Notice) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.notices), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.notices), NotificationManager.IMPORTANCE_LOW))
         val name = n.ssid.ifBlank { app.getString(R.string.wifi) }
         val text = when (n.kind) {
             NoticeKind.CONNECTED -> app.getString(R.string.notice_connected, name)

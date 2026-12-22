@@ -65,13 +65,13 @@ class AppActions(
     val lanStart: (own: String) -> Unit = {},
     val lanStop: () -> Unit = {},
     /** «Avisos de conexión»: turns them on (asking Android for the notifications permission) or off. */
-    val notices: (Boolean) -> Unit = {},
+    val notices: ((Boolean) -> Unit)? = null,
 )
 
 /** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir), or a page over it. */
 @Composable fun RedesApp(state: RedesState, actions: AppActions = AppActions()) {
     when (state.page) {
-        Page.SETTINGS -> return SettingsScreen(state, actions.openArka, actions.notices)
+        Page.SETTINGS -> return SettingsScreen(state, actions.openArka, actions.notices ?: state::changeNotices)
         Page.DISCOVER -> return DiscoverScreen(state, actions)
         Page.HISTORY -> return HistoryScreen(state)
         Page.SURVEY -> return SurveyScreen(state, actions)
