@@ -1,3 +1,48 @@
+# Redes 1.0.0: tu red local a fondo
+
+**Instalación:** se actualiza encima de la 0.8.3 sin desinstalar: el APK está firmado con el mismo certificado
+(SHA‑256 `63c0404f…f986cd`, comprobado con `apksigner verify --print-certs` en los dos APK). El historial, los lugares y
+las exploraciones se conservan.
+
+- **Descubrir › Wi‑Fi, más nombres:** al tocar «Buscar», además del toque a cada dirección de tu /24, Redes escucha
+  **mDNS** (impresoras, Chromecast, AirPlay, Home Assistant, escáneres, carpetas compartidas, otros teléfonos con Redes…),
+  envía una búsqueda **SSDP** y lee la descripción **UPnP** solo si está en tu red (http, sin redirecciones, 64 KB como
+  mucho), pregunta el nombre **NetBIOS** y el nombre del sistema por **SNMP** (solo lectura, comunidad pública, solo
+  `sysName`). Todo se junta en una fila por dispositivo con su tipo (router, teléfono, impresora, TV…). Nada sale a internet.
+- **Ficha del dispositivo** (toca una fila): dirección, tipo, lo que dijo de sí mismo por cada vía, **Ping** (10 veces,
+  promedio y pérdida) y **Puertos comunes** (una lista fija de 23 puertos conocidos, 4 a la vez con pausa, y el mismo
+  dispositivo no otra vez antes de 30 s). Solo dispositivos de tu propia /24, solo cuando tocas. Sin fuerza bruta ni contraseñas.
+- **Velocidad › Entre dispositivos:** abre la página en dos teléfonos con Redes en la misma red; cada uno escucha en un
+  puerto al azar de su dirección (solo mientras la página está a la vista, solo teléfonos de tu /24) y se anuncia por mDNS
+  (`_redes-speed._tcp`). Toca el otro (o escribe `IP:puerto`) y mide latencia, descarga y subida por la red local, sin
+  internet. Historial de hasta 50 pruebas en el teléfono.
+- **Señal › Comparar puntos de acceso:** de entrada, los de tu red en cada banda; elige hasta 4 de la lista. Curvas de
+  señal, banda, canal, ancho, distancia aproximada, carga del canal, cuál es el tuyo y cuál conviene («Mejor»).
+- **Señal › Latencia › Servidor DNS:** latencia y pérdida de una pregunta DNS pequeña al DNS de tu teléfono, solo si ese
+  servidor está en tu red y el DNS privado está apagado (si no, lo dice y no mide). Sin hosts nuevos.
+- **Ajustes › Avisos de conexión** (apagados de fábrica): una notificación cuando el Wi‑Fi se conecta, se desconecta o
+  cambia de punto de acceso (con los canales). Funcionan mientras Redes sigue abierta o en segundo plano; si Android
+  cierra la app, se detienen. Nuevo permiso **POST_NOTIFICATIONS**, que se pide solo al encenderlos (Android 13+).
+- **Privacidad y licencias** propias de Redes en `assets/familia/`, y archivo `LICENSE` (Apache 2.0) en el repositorio.
+
+**Herramientas MCP nuevas (todas de solo lectura; ninguna busca, escanea ni prueba una dirección que mande la IA):**
+
+| Herramienta | Qué lee | Frase en Arka |
+|---|---|---|
+| `network_devices` | la última búsqueda que hiciste (id, rol, tipo, nombre, vías, tu ping y puertos), sin direcciones | «¿Qué aparatos hay en mi Wi‑Fi?» |
+| `network_device_detail` | un dispositivo por su id: todo lo que dijo, ping y puertos abiertos | «¿Qué es el dispositivo 3 y qué puertos tiene abiertos?» |
+| `network_lan_speed` | las pruebas entre teléfonos | «¿Cuánto dio la prueba entre mis teléfonos?» |
+| `network_ap_compare` | los puntos de acceso de una red en cada banda, el mejor y un consejo | «¿Me conviene otro punto de acceso de mi red?» |
+| `network_dns` | latencia y pérdida del DNS local | «¿Mi DNS responde rápido?» |
+| `network_notices` | si los avisos están encendidos y los últimos | «¿Se cortó mi Wi‑Fi hoy?» |
+
+La IA no puede iniciar la búsqueda, el ping, los puertos ni la prueba entre teléfonos: los inicia la persona en el
+teléfono. `network_latency_test` ahora también mide el DNS local (el del teléfono, nunca uno de la IA).
+
+**No probado en un teléfono real** (solo con pruebas en el ordenador, con falsos y sin red): mDNS con NsdManager, la
+búsqueda SSDP, NetBIOS y SNMP reales, el ping ICMP, la prueba entre dos teléfonos de verdad, la latencia DNS real y las
+notificaciones.
+
 # Redes 0.8.3: sensor de movimiento (beta)
 
 - **Descubrir › Movimiento (beta):** con el teléfono quieto, toca **«Empezar»**. Durante unos 10 s aprende cuánto varía

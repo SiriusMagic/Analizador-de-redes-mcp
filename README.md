@@ -4,7 +4,15 @@ Analizador de redes para Android en negro con acento verde. Parte de la familia 
 Brújula, Nivel, Reloj, Calendario, Inicio, QR y Clima: tu IA (Claude, ChatGPT…) puede **ver tu conexión y tus pruebas de
 velocidad** por MCP.
 
-## Estado (0.8.0)
+## Estado (1.0.0)
+
+**Actualizar a 1.0.0:** no hace falta desinstalar; el APK lleva el mismo certificado que la 0.8.3 y se conservan el
+historial, los lugares y las exploraciones.
+
+- **Tu red local (1.0.0):** «Descubrir» junta el toque a cada dirección con mDNS, SSDP/UPnP, NetBIOS y el nombre SNMP
+  de solo lectura; cada dispositivo tiene su ficha con ping y una revisión de 23 puertos comunes (solo en tu red y al
+  tocar). «Velocidad › Entre dispositivos» mide la red local entre dos teléfonos con Redes. «Señal › Comparar puntos de
+  acceso», latencia y pérdida del DNS local, y avisos de conexión opcionales (apagados de fábrica).
 
 - **Red:** cómo estás conectado ahora (Wi‑Fi, datos móviles 4G/5G, cable o VPN), si hay internet de verdad, la señal del
   Wi‑Fi en dBm con su calidad, banda y canal, velocidad del enlace, Wi‑Fi 4/5/6/7, seguridad (avisa si es antigua o
@@ -19,14 +27,15 @@ velocidad** por MCP.
   y su señal, la tuya resaltada; tu red, la lista de la banda con canal y ancho, señal y seguridad; y **a qué canal cambiar
   tu router** para que haya menos interferencia.
 - **Ajustes:** ahorro de datos, borrar pruebas, **Conexión IPC con Gateway Hub**, Temas, privacidad y versión.
-- **Herramientas para Arka (IPC firmado):** `network_status`, `network_wifi_nearby`, `network_channel_health`, `network_speed_history`, `network_speed_result` y, con token de
+- **Herramientas para Arka (IPC firmado):** de solo lectura también `network_devices`, `network_device_detail`,
+  `network_lan_speed`, `network_ap_compare`, `network_dns` y `network_notices` (sin direcciones; la IA no inicia búsquedas). `network_status`, `network_wifi_nearby`, `network_channel_health`, `network_speed_history`, `network_speed_result` y, con token de
   lectura y escritura, `network_speed_test` (con datos móviles solo si la IA pasa `allow_mobile`, después de preguntarte).
   Tokens `red_…`; módulo `network_` para Gateway Hub. Las direcciones físicas (BSSID) de las redes vecinas no salen.
 - **Resumen para Inicio:** «Tu conexión» (la red y la señal, y la última prueba de la semana) en la pantalla «Hoy».
 - Los permisos de ubicación y de dispositivos cercanos solo sirven para que Android muestre nombres de redes: Redes no
   lee ni guarda dónde estás. Sin anuncios ni estadísticas.
 
-APK: [`android/Redes-0.8.0.apk`](android/Redes-0.8.0.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
+APK: [`android/Redes-1.0.0.apk`](android/Redes-1.0.0.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
 Gateway Hub).
 
 ## Compilar y probar
@@ -39,3 +48,7 @@ cd android
 ## Siguiente
 
 Ver [`ROADMAP.md`](ROADMAP.md).
+
+## Licencia
+
+Apache 2.0 ([`LICENSE`](LICENSE)).
