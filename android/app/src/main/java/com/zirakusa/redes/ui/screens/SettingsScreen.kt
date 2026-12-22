@@ -31,7 +31,7 @@ import com.zirakusa.familia.ui.FamiliaMcp
  * «Ajustes»: the app's own options, then the family's settings from Stone (module `familia`): Temas y personalización,
  * Pantalla inmersiva, Idioma, Modo MCP (opens Arka), Opiniones y sugerencias and Sobre Redes.
  */
-@Composable fun SettingsScreen(state: RedesState, openArka: () -> Unit = {}) {
+@Composable fun SettingsScreen(state: RedesState, openArka: () -> Unit = {}, notices: (Boolean) -> Unit = state::changeNotices) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
     page?.let { shown ->
         FamiliaPageScreen(shown, { page = it }) { AppLook(state.themeMode, state.accent, state::changeTheme, state::changeAccent) }
@@ -46,6 +46,8 @@ import com.zirakusa.familia.ui.FamiliaMcp
             Divider()
             Item(stringResource(R.string.clear_history), null, onClick = { state.clearHistory() })
         }
+        Caption(stringResource(R.string.tab_signal))
+        Group { SwitchItem(stringResource(R.string.notices), stringResource(R.string.notices_hint), state.notices, onChange = notices) }
         val status = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
         FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, status, ipc = true) { page = FamiliaPage.HUB })
         Text("", Modifier.padding(bottom = 16.dp))

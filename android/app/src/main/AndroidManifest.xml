@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- Only the speed test (Cloudflare's speed server) and «Latencia de red»; the tools reach Arka over IPC, never the network. -->
+    <!-- Only the speed test (Cloudflare's speed server) and «Latencia de red» go to the internet; «Descubrir» and «Entre
+         dispositivos» stay on the local network. The tools reach Arka over IPC, never the network. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -21,6 +22,9 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- «Ajustes › Avisos de conexión» (off by default): a notification when the Wi-Fi connects, disconnects or changes
+         access point. Asked only when the person turns them on (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- «Redireccionar a Hub»: only apps signed with the same key (Gateway Hub) get this permission. -->
     <permission android:name="com.zirakusa.gatewayhub.permission.LINK" android:protectionLevel="signature"
         android:label="@string/hub_link_permission" />

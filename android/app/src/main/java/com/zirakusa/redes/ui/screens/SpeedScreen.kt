@@ -111,6 +111,8 @@ import kotlin.math.ln
     if (state.failed) Text(stringResource(R.string.test_failed), color = Look.Bad, fontSize = 15.sp)
     StartButton(stringResource(if (running) R.string.measuring else R.string.start_test), enabled = state.canTest) { state.startTest() }
     ServerPicker(state.last?.server.orEmpty())
+    // «Entre dispositivos»: the local network's own speed, phone to phone (no internet).
+    Group { Item(stringResource(R.string.lan_speed), stringResource(R.string.lan_speed_hint), onClick = { state.page = Page.LAN_SPEED }) }
     state.factors?.let { WifiFactorsSection(it) }
     CellFactorsSection(state, actions)
     if (state.status.link != Link.NONE) LatencySection(state)

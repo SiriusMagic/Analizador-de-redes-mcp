@@ -51,6 +51,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var motion: Motion
     private lateinit var ble: Ble
     private lateinit var presence: PresenceWatch
+    private lateinit var peers: Peers
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Toast.makeText(this, R.string.notices_permission, Toast.LENGTH_LONG).show()
+        state.changeNotices(granted); Notices.apply(this)
+    }
     private val scans = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = state.refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +69,10 @@ class MainActivity : ComponentActivity() {
         motion = Motion(this)
         state = RedesState(values, runner, phone::status, phone::lastScan, launch = { block -> lifecycleScope.launch { block() } }, cells = phone::sims,
             signalLog = Live.signal, roaming = Live.roaming(values), meter = Live.latency, reach = Local, model = phone.model(),
-            surveyStore = SurveyStore(java.io.File(filesDir, "surveys")), presence = Live.presence)
+            surveyStore = SurveyStore(java.io.File(filesDir, "surveys")), presence = Live.presence,
+            voices = Voices(this), probe = Local, devicePinger = Local, lan = Live.lan, dial = Peers::dial)
+        peers = Peers(this, phone.model())
+        Notices.apply(this)
         presence = PresenceWatch(this, phone, Live.presence)
         runner.listener = { p, v, f -> runOnUiThread { state.progress(p, v, f) } }
         McpMode.onChanged = { state.reload() }
@@ -79,7 +87,10 @@ class MainActivity : ComponentActivity() {
             presenceStop = { presence.stop(); Live.presenceRunning = false; state.presenceTick() },
             allowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
             startMotion = { heading, step -> motion.start(heading, step) }, stopMotion = { motion.stop() },
-            shareSurvey = { SurveyShare.share(this, it) })
+            shareSurvey = { SurveyShare.share(this, it) },
+            lanStart = ::startPeers,
+            lanStop = { peers.stop(); state.listenPort = 0 },
+            notices = ::setNotices)
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         // Every 2 s while open: the connection (and the signal and roaming readings); latency only while «Velocidad» or «Señal» is
         // shown, and each second on «Latencia de red» (with the hosts the person added).
@@ -94,7 +105,8 @@ class MainActivity : ComponentActivity() {
                 val light = RedesColors.isLight
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
                 BackHandler(state.page != Page.MAIN || state.tab != Tab.SPEED) {
-                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT, Page.LATENCY -> state.page = Page.MAIN
+                    when (state.page) { Page.SETTINGS, Page.DISCOVER, Page.HISTORY, Page.SURVEY, Page.ACCESS_POINT, Page.LATENCY, Page.DEVICE, Page.LAN_SPEED,
+                        Page.AP_COMPARE -> state.page = Page.MAIN
                         Page.MAIN -> state.tab = Tab.SPEED }
                 }
                 RedesApp(state, actions)
@@ -102,9 +114,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); permissions(); state.reload(); phone.scan() }
-    override fun onPause() { ble.stop(); state.bleListening = false; presence.stop(); Live.presenceRunning = false; state.motionOn = false; super.onPause() }
-    override fun onDestroy() { unregisterReceiver(scans); super.onDestroy() }
+    override fun onResume() {
+        super.onResume(); permissions(); state.reload(); phone.scan()
+        if (state.page == Page.LAN_SPEED) com.zirakusa.redes.data.Lan.own(phone.status())?.let(::startPeers)
+    }
+    // «Entre dispositivos» listens only while its page is on screen: leaving the app closes the port.
+    override fun onPause() { peers.stop(); state.listenPort = 0; ble.stop(); state.bleListening = false; presence.stop(); Live.presenceRunning = false; state.motionOn = false; super.onPause() }
+    override fun onDestroy() { unregisterReceiver(scans); peers.stop(); super.onDestroy() }
+
+    /**
+     * «Avisos de conexión»: on Android 13+ they need the notifications permission, asked only when the person turns
+     * them on here (never at start).
+     */
+    private fun startPeers(own: String) { peers.start(own) { p -> runOnUiThread { state.peerFound(p) } }; state.listenPort = peers.port }
+
+    private fun setNotices(on: Boolean) {
+        if (on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS); return
+        }
+        state.changeNotices(on); Notices.apply(this)
+    }
 
     private fun permissions() {
         state.canName = phone.canName(); state.canScan = phone.canScan(); state.canPhone = phone.canPhone()

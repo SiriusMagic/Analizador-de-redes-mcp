@@ -61,17 +61,25 @@ class AppActions(
     val startMotion: (onHeading: (Float) -> Unit, onStep: () -> Unit) -> Unit = { _, _ -> },
     val stopMotion: () -> Unit = {},
     val shareSurvey: (com.zirakusa.redes.data.Survey) -> Unit = {},
+    /** «Entre dispositivos»: listen on the phone's own address [own] and look for other Redes phones, only while that page is open. */
+    val lanStart: (own: String) -> Unit = {},
+    val lanStop: () -> Unit = {},
+    /** «Avisos de conexión»: turns them on (asking Android for the notifications permission) or off. */
+    val notices: (Boolean) -> Unit = {},
 )
 
 /** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir), or a page over it. */
 @Composable fun RedesApp(state: RedesState, actions: AppActions = AppActions()) {
     when (state.page) {
-        Page.SETTINGS -> return SettingsScreen(state, actions.openArka)
+        Page.SETTINGS -> return SettingsScreen(state, actions.openArka, actions.notices)
         Page.DISCOVER -> return DiscoverScreen(state, actions)
         Page.HISTORY -> return HistoryScreen(state)
         Page.SURVEY -> return SurveyScreen(state, actions)
         Page.ACCESS_POINT -> return AccessPointScreen(state)
         Page.LATENCY -> return LatencyScreen(state)
+        Page.DEVICE -> return com.zirakusa.redes.ui.screens.DeviceScreen(state)
+        Page.LAN_SPEED -> return com.zirakusa.redes.ui.screens.LanSpeedScreen(state, actions)
+        Page.AP_COMPARE -> return com.zirakusa.redes.ui.screens.CompareScreen(state)
         Page.MAIN -> Unit
     }
     Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().background(RedesColors.Background)) {

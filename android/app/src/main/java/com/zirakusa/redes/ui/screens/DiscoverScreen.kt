@@ -2,6 +2,7 @@ package com.zirakusa.redes.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ import com.zirakusa.redes.ui.theme.RedesColors
     if (!state.looking && state.devices.isNotEmpty()) Text(stringResource(if (state.deviceSort == DeviceSort.IP) R.string.sorted_ip else R.string.sorted_name), Modifier.padding(start = 4.dp),
         color = RedesColors.Muted, fontSize = 14.sp)
     // The first look takes a few seconds: the shape of the list while it comes.
-    if (state.devices.isNotEmpty()) Group { state.devices.forEachIndexed { i, d -> if (i > 0) Divider(); DeviceRow(d, state.model) } }
+    if (state.devices.isNotEmpty()) Group { state.devices.forEachIndexed { i, d -> if (i > 0) Divider(); DeviceRow(d, state.model) { state.openDevice(d.ip) } } }
     else if (state.looking) Group { FamiliaSkeletonList(rows = 4, avatar = 28.dp) }
     if (state.looking) {
         val total = Lan.hosts(state.status.addresses.firstOrNull { Lan.parts(it) != null }.orEmpty()).size
@@ -108,13 +109,13 @@ import com.zirakusa.redes.ui.theme.RedesColors
 }
 
 /** Icon, name (the router, this phone's model, or what the local DNS calls it), «Portal» / «Yo» badge, and the address. */
-@Composable private fun DeviceRow(d: Device, model: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun DeviceRow(d: Device, model: String, open: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(when (d.role) { Role.GATEWAY -> Icons.Outlined.Router; Role.ME -> Icons.Outlined.Smartphone; Role.OTHER -> Icons.Outlined.Devices }, null,
         Modifier.size(28.dp), tint = if (d.role == Role.OTHER) RedesColors.Muted else Look.Blue)
     Column(Modifier.weight(1f).padding(start = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when (d.role) { Role.GATEWAY -> d.name.ifBlank { stringResource(R.string.router) }; Role.ME -> model.ifBlank { stringResource(R.string.this_phone) }
-                Role.OTHER -> d.name.ifBlank { stringResource(R.string.role_other) } }, Modifier.weight(1f, fill = false), fontSize = 16.sp, maxLines = 1,
+                Role.OTHER -> d.name.ifBlank { stringResource(kindName(d.kind)) } }, Modifier.weight(1f, fill = false), fontSize = 16.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = RedesColors.Text)
             when (d.role) {
                 Role.GATEWAY -> Badge(stringResource(R.string.role_gateway), Look.Blue)
@@ -122,7 +123,8 @@ import com.zirakusa.redes.ui.theme.RedesColors
                 Role.OTHER -> Unit
             }
         }
-        Text(d.ip, color = RedesColors.Muted, fontSize = 14.sp)
+        Text(if (d.role == Role.OTHER && d.kind != com.zirakusa.redes.data.DeviceKind.UNKNOWN && d.name.isNotBlank()) "${d.ip} · ${stringResource(kindName(d.kind))}" else d.ip,
+            color = RedesColors.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

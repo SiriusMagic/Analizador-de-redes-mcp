@@ -25,6 +25,8 @@ object Live {
     /** «Descubrir › Movimiento (beta)»: the sensor the screen runs and network_motion reads ([running] while it watches). */
     val presence = com.zirakusa.redes.data.PresenceSensor()
     @Volatile var presenceRunning = false
+    /** «Descubrir › Wi‑Fi»: the last search and the device checks the person made (MCP reads them). */
+    val lan = com.zirakusa.redes.data.LanMemory()
     @Volatile private var roam: Roaming? = null
     fun roaming(values: KeyValues): Roaming = roam ?: synchronized(this) { roam ?: Roaming(values).also { roam = it } }
 }

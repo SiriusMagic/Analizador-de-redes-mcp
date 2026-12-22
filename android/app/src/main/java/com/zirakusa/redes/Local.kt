@@ -1,6 +1,9 @@
 package com.zirakusa.redes
 
+import com.zirakusa.redes.data.DevicePinger
+import com.zirakusa.redes.data.DnsPacket
 import com.zirakusa.redes.data.Lan
+import com.zirakusa.redes.data.PortProbe
 import com.zirakusa.redes.data.Pinger
 import com.zirakusa.redes.data.Reach
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +11,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.net.ConnectException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -17,8 +22,8 @@ import java.net.Socket
  * from the device both mean it is there and how long it took). Addresses are built from their four numbers, so no name
  * is ever looked up; only private ones are knocked ([Lan.isLocal]).
  */
-object Local : Pinger, Reach {
-    private fun address(ip: String): InetAddress? =
+object Local : Pinger, Reach, DevicePinger, PortProbe {
+    internal fun address(ip: String): InetAddress? =
         Lan.parts(ip)?.takeIf { Lan.isLocal(ip) }?.let { p -> InetAddress.getByAddress(ByteArray(4) { p[it].toByte() }) }
 
     /** ms until the device answered (open or refused), or null (no answer within [timeout]). */
@@ -66,4 +71,45 @@ object Local : Pinger, Reach {
     }
 
     private val PORTS = listOf(80, 443)
+
+    /**
+     * The phone's DNS server (only a local one, [DnsPacket.server]): one question by UDP for the name the app already
+     * uses; ms until it answered, or null.
+     */
+    override suspend fun dns(server: String): Double? = withContext(Dispatchers.IO) {
+        val a = address(server) ?: return@withContext null
+        val id = (Math.random() * 0xFFFF).toInt()
+        runCatching {
+            DatagramSocket().use { s ->
+                s.soTimeout = 1_500
+                val q = DnsPacket.query(id)
+                val start = System.nanoTime()
+                s.send(DatagramPacket(q, q.size, a, DnsPacket.PORT))
+                val buf = ByteArray(512)
+                val deadline = start + 1_500_000_000L
+                while (System.nanoTime() < deadline) {
+                    val p = DatagramPacket(buf, buf.size)
+                    s.receive(p)
+                    if (p.address == a && DnsPacket.answers(buf, p.length, id)) return@runCatching (System.nanoTime() - start) / 1_000_000.0
+                }
+                null
+            }
+        }.getOrNull()
+    }
+
+    /** «Ficha › Ping»: ICMP when Android allows it, else the time of a TCP knock on 80 or 443 (open or refused). */
+    override suspend fun ping(ip: String): Double? = withContext(Dispatchers.IO) {
+        val a = address(ip) ?: return@withContext null
+        val start = System.nanoTime()
+        if (runCatching { a.isReachable(1_000) }.getOrDefault(false)) return@withContext (System.nanoTime() - start) / 1_000_000.0
+        either({ knock(a, 80, 800) }, { knock(a, 443, 800) })
+    }
+
+    /** «Ficha › Puertos comunes»: open (connected), closed (refused) or null (no answer in 400 ms). No data is sent. */
+    override suspend fun knock(ip: String, port: Int): Boolean? = withContext(Dispatchers.IO) {
+        val a = address(ip) ?: return@withContext null
+        try { Socket().use { it.connect(InetSocketAddress(a, port), 400) }; true }
+        catch (e: ConnectException) { if (e.message.orEmpty().contains("refused", true)) false else null }
+        catch (_: Exception) { null }
+    }
 }

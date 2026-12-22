@@ -40,6 +40,22 @@ import com.zirakusa.redes.data.Settings
 import com.zirakusa.redes.data.Sim
 import com.zirakusa.redes.data.Status
 import com.zirakusa.redes.data.WifiFactors
+import com.zirakusa.redes.data.ApCompare
+import com.zirakusa.redes.data.ApRow
+import com.zirakusa.redes.data.ApTrack
+import com.zirakusa.redes.data.CheckRefused
+import com.zirakusa.redes.data.DeviceCheck
+import com.zirakusa.redes.data.DevicePinger
+import com.zirakusa.redes.data.LanHistory
+import com.zirakusa.redes.data.LanMemory
+import com.zirakusa.redes.data.LanResult
+import com.zirakusa.redes.data.LanSpeedTest
+import com.zirakusa.redes.data.LanVoices
+import com.zirakusa.redes.data.Lan
+import com.zirakusa.redes.data.Peer
+import com.zirakusa.redes.data.PeerDial
+import com.zirakusa.redes.data.Ping
+import com.zirakusa.redes.data.PortProbe
 import com.zirakusa.redes.ui.theme.Accent
 import com.zirakusa.redes.ui.theme.ThemeMode
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -48,7 +64,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 enum class Tab { SPEED, SIGNAL, NEARBY, DISCOVER }
 
 /** What covers the tabs: nothing, Ajustes, Modo MCP, Descubrir or the whole speed history. */
-enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT, LATENCY }
+enum class Page { MAIN, SETTINGS, DISCOVER, HISTORY, SURVEY, ACCESS_POINT, LATENCY, DEVICE, LAN_SPEED, AP_COMPARE }
 
 /**
  * The only owner of Redes' state: the connection now, the networks nearby, the speed test running (phase, live speed,
@@ -61,7 +77,12 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     /** «Pixel 8»: this phone, for «Yo» and the path diagram. */
     val model: String = "", private val clock: () -> Long = System::currentTimeMillis, private val surveyStore: SurveyStore = SurveyStore(null),
     /** «Descubrir › Movimiento (beta)»: the sensor the activity feeds (shared with MCP). */
-    val presence: com.zirakusa.redes.data.PresenceSensor = com.zirakusa.redes.data.PresenceSensor()) {
+    val presence: com.zirakusa.redes.data.PresenceSensor = com.zirakusa.redes.data.PresenceSensor(),
+    /** «Descubrir»: mDNS, SSDP, NetBIOS and SNMP; the device page's ping and common ports; the search and checks kept for MCP. */
+    private val voices: LanVoices = object : LanVoices {}, private val probe: PortProbe? = null, private val devicePinger: DevicePinger? = null,
+    val lan: LanMemory = LanMemory(),
+    /** «Entre dispositivos»: a connection maker to the other phone (the app's [com.zirakusa.redes.Peers.dial]). */
+    private val dial: ((Peer, String) -> PeerDial)? = null) {
     private val settings = Settings(kv)
     private val latencyHosts = LatencyHosts(kv)
     private val history = History(kv)
@@ -97,6 +118,8 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     var roams by mutableStateOf(roaming.list()); private set
     var gatewayPings by mutableStateOf(meter?.log?.gateway?.list().orEmpty()); private set
     var internetPings by mutableStateOf(meter?.log?.internet?.list().orEmpty()); private set
+    /** «Latencia › DNS»: the phone's DNS server, when it is local. */
+    var dnsPings by mutableStateOf(meter?.log?.dns?.list().orEmpty()); private set
     /** «Latencia de red»: its rows in order ([Hosts.PORTAL], [Hosts.CLOUDFLARE] and the typed hosts), their readings and addresses. */
     var hosts by mutableStateOf(latencyHosts.list()); private set
     var hostPings by mutableStateOf(meter?.log?.hostPings().orEmpty()); private set
@@ -170,6 +193,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         signal = signalLog.recent(now, SIGNAL_WINDOW)
         cellLog.add(now, sims); cellSignal = cellLog.recent(now, SIGNAL_WINDOW)
         if (roaming.observe(status.wifi, now) != null) roams = roaming.list()
+        if (apChosen != null) { apTrack.observe(now, apRows); apStamp++ }
     }
 
     /** One latency round, all at once (router and Internet; the typed hosts too while «Latencia de red» is open). */
@@ -178,7 +202,7 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         val typed = if (page == Page.LATENCY) hosts.filterNot(Hosts::fixed) else emptyList()
         // Each answer shows as soon as it comes: the router does not wait for Cloudflare or the hosts.
         m.once(status, runner.running, settings.saver, typed) {
-            gatewayPings = m.log.gateway.list(); internetPings = m.log.internet.list()
+            gatewayPings = m.log.gateway.list(); internetPings = m.log.internet.list(); dnsPings = m.log.dns.list()
             hostPings = m.log.hostPings(); hostAddresses = m.log.addresses()
         }
     }
@@ -250,9 +274,91 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
         val now = status
         launch {
             discoverJob = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
-            try { devices = Devices.sort(Devices.look(now, r) { looked = it }, deviceSort) } finally { looking = false; discoverJob = null }
+            try {
+                val all = Devices.lookAll(now, r, voices) { looked = it }
+                lan.found(all, clock()); devices = Devices.sort(all, deviceSort)
+            } finally { looking = false; discoverJob = null }
         }
     }
+    // ——— «Ficha del dispositivo» ———
+    private val check = DeviceCheck(clock)
+    /** The device whose page is open (its address), its live pings, the checks running and why one could not start. */
+    var deviceOpen by mutableStateOf<String?>(null); private set
+    var devicePings by mutableStateOf(emptyList<Ping>()); private set
+    var pinging by mutableStateOf(false); private set
+    var portsDone by mutableIntStateOf(-1); private set
+    var checkRefused by mutableStateOf<CheckRefused?>(null); private set
+    private var noteStamp by mutableIntStateOf(0)
+    val shownDevice get() = devices.firstOrNull { it.ip == deviceOpen }
+    fun note(ip: String) = noteStamp.let { lan.note(ip) }
+
+    fun openDevice(ip: String) { deviceOpen = ip; devicePings = emptyList(); checkRefused = null; page = Page.DEVICE }
+
+    /** «Ping»: 10 pings to the open device, only on a tap. */
+    fun pingDevice() {
+        val ip = deviceOpen ?: return; val own = Lan.own(status) ?: return; val p = devicePinger ?: return
+        if (pinging || portsDone >= 0) return
+        pinging = true; devicePings = emptyList(); checkRefused = null
+        launch {
+            try {
+                val stats = check.ping(ip, own, p) { devicePings = devicePings + it }
+                lan.update(ip) { it.copy(ping = stats, pingAt = clock()) }; noteStamp++
+            } catch (e: CheckRefused) { checkRefused = e } finally { pinging = false }
+        }
+    }
+
+    /** «Puertos comunes»: the short list of [com.zirakusa.redes.data.CommonPorts] of the open device, only on a tap. */
+    fun checkPorts() {
+        val ip = deviceOpen ?: return; val own = Lan.own(status) ?: return; val p = probe ?: return
+        if (pinging || portsDone >= 0) return
+        portsDone = 0; checkRefused = null
+        launch {
+            try {
+                val r = check.ports(ip, own, p) { portsDone = it }
+                lan.update(ip) { it.copy(ports = r) }; noteStamp++
+            } catch (e: CheckRefused) { checkRefused = e } finally { portsDone = -1 }
+        }
+    }
+
+    // ——— «Velocidad › Entre dispositivos» ———
+    private val lanHistory = LanHistory(kv)
+    var lanResults by mutableStateOf(lanHistory.list()); private set
+    var peers by mutableStateOf(emptyList<Peer>()); private set
+    /** The port this phone listens on while the page is open (0: not listening). */
+    var listenPort by mutableIntStateOf(0)
+    var lanPhase by mutableStateOf<Phase?>(null); private set
+    var lanLive by mutableDoubleStateOf(0.0); private set
+    var lanFraction by mutableFloatStateOf(0f); private set
+    var lanLast by mutableStateOf<LanResult?>(null); private set
+    var lanFailed by mutableStateOf(false); private set
+
+    fun peerFound(p: Peer) { if (peers.none { it.ip == p.ip && it.port == p.port }) peers = (peers + p).take(10) }
+    fun clearPeers() { peers = emptyList() }
+
+    /** Runs the test against [peer] (found or typed), only on a tap and one at a time. */
+    fun testPeer(peer: Peer) {
+        val own = Lan.own(status) ?: return; val d = dial ?: return
+        if (lanPhase != null || !Lan.sameNet(peer.ip, own)) return
+        lanPhase = Phase.PING; lanLive = 0.0; lanFraction = 0f; lanFailed = false; lanLast = null
+        launch {
+            try {
+                val r = LanSpeedTest(d(peer, own), clock = clock).run(peer.name) { p, v, f -> lanPhase = if (p == Phase.DONE) null else p; if (p != Phase.PING) lanLive = v; lanFraction = f }
+                lanLast = lanHistory.add(r); lanResults = lanHistory.list()
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; lanFailed = true } finally { lanPhase = null }
+        }
+    }
+    fun clearLan() { lanHistory.clear(); lanResults = emptyList(); lanLast = null }
+
+    // ——— «Señal › Comparar puntos de acceso» ———
+    private val apTrack = ApTrack()
+    /** The access points chosen (by MAC, only on the phone); null until the page first opens. */
+    var apChosen by mutableStateOf<List<String>?>(null); private set
+    var apStamp by mutableIntStateOf(0); private set
+    val apRows: List<ApRow> get() = ApCompare.rows(nearby, apChosen.orEmpty(), status.wifi)
+    fun apSeries(bssid: String) = apStamp.let { apTrack.of(bssid) }
+    fun openCompare() { if (apChosen == null) apChosen = ApCompare.start(nearby, status.wifi); page = Page.AP_COMPARE }
+    fun toggleAp(bssid: String) { apChosen = ApCompare.toggle(apChosen.orEmpty(), bssid); apTrack.observe(clock(), apRows); apStamp++ }
+
     fun stopDiscover() { discoverJob?.cancel(); discoverJob = null; looking = false }
     fun sortDevices() { deviceSort = if (deviceSort == DeviceSort.IP) DeviceSort.NAME else DeviceSort.IP; devices = Devices.sort(devices, deviceSort) }
     fun bleSeen(d: BleDevice) { ble = BleList.fresh(BleList.add(ble, d), clock()) }
@@ -289,6 +395,9 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
 
     fun clearHistory() { history.clear(); results = emptyList(); last = null }
     fun changeSaver(on: Boolean) { saver = on; settings.saver = on }
+    /** «Avisos de conexión» (off by default). */
+    var notices by mutableStateOf(settings.notices); private set
+    fun changeNotices(on: Boolean) { notices = on; settings.notices = on }
     fun changeTheme(mode: ThemeMode) { themeMode = mode; settings.theme = mode.name }
     fun changeAccent(next: Accent) { accent = next; settings.accent = next.name }
 

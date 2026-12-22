@@ -16,6 +16,14 @@ import com.zirakusa.redes.data.Stir
 import com.zirakusa.redes.data.StirEvent
 import com.zirakusa.redes.data.StirReading
 import com.zirakusa.redes.data.WifiFactors
+import com.zirakusa.redes.data.ApCompare
+import com.zirakusa.redes.data.CommonPorts
+import com.zirakusa.redes.data.Device
+import com.zirakusa.redes.data.DnsPacket
+import com.zirakusa.redes.data.LanMemory
+import com.zirakusa.redes.data.LanResult
+import com.zirakusa.redes.data.Notice
+import com.zirakusa.redes.data.Role
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -43,6 +51,14 @@ interface NetData {
     suspend fun latencyTest(count: Int): Pair<List<Ping>, List<Ping>> = emptyList<Ping>() to emptyList()
     /** «Descubrir › Movimiento (beta)»: only read; the person starts and stops it on the phone. */
     fun motion(): MotionNow = MotionNow(false, PresenceSensor().reading, emptyList())
+    /** «Descubrir › Wi‑Fi»: the person's last search and checks (only read; MCP never starts one). */
+    fun lan(): LanMemory = LanMemory()
+    /** «Velocidad › Entre dispositivos»: the tests between two phones, newest first. */
+    fun lanTests(): List<LanResult> = emptyList()
+    /** «Latencia › DNS»: the readings of the phone's DNS server (only a local one) in memory. */
+    fun dnsPings(): List<Ping> = emptyList()
+    /** «Avisos de conexión»: whether they are on and the last ones shown. */
+    fun notices(): Pair<Boolean, List<Notice>> = false to emptyList()
 }
 
 /** «Movimiento (beta)» as the tools read it: whether it watches now, what it says and its moments with movement. */
@@ -90,6 +106,24 @@ object NetTools {
             "connected Wi‑Fi's signal strength wobbles like when someone moves between the phone and the router (still/maybe/motion, " +
             "level 0–100) and the last moments with motion. It cannot see, count or identify people or animals.", false,
             schema(emptyList(), "limit" to prop("integer", "1–20, default 5: how many moments with motion."))),
+        Tool("network_devices", "Devices found on the user's own Wi‑Fi in the last search the user made on the phone (Redes › Descubrir › " +
+            "Wi‑Fi › Buscar): an id, role (router/me/other), kind (phone, printer, tv…), name and how each said who it is (mDNS, SSDP/UPnP, " +
+            "NetBIOS, SNMP, DNS), plus the ping and common ports the user checked. Never addresses. Only read: the AI cannot start a search.", false,
+            schema(emptyList(), "limit" to prop("integer", "1–100, default 50."))),
+        Tool("network_device_detail", "One device of the last search by its id (from network_devices): everything it said about itself " +
+            "(services, model, workgroup, system name), and the ping (average, loss) and common open ports from the user's own checks.", false,
+            schema(listOf("id"), "id" to prop("integer", "From network_devices."))),
+        Tool("network_lan_speed", "Speed tests between two phones on the same local network, both running Redes (Velocidad › Entre " +
+            "dispositivos), newest first: download, upload, ping and jitter. Only read: the user starts them on the phone.", false,
+            schema(emptyList(), "limit" to prop("integer", "1–50, default 10."))),
+        Tool("network_ap_compare", "Compares the access points of one Wi‑Fi network across bands from the last scan: band, channel, width, " +
+            "signal, approximate distance, channel load, which one the phone is on and which is best. No hardware addresses.", false,
+            schema(emptyList(), "name" to prop("string", "The network's name; default the phone's Wi‑Fi."))),
+        Tool("network_dns", "DNS latency and loss recorded while «Señal» or «Latencia de red» was open: one tiny question at a time to the " +
+            "phone's own DNS server, only when it is on the local network and private DNS is off.", false, schema(emptyList())),
+        Tool("network_notices", "Connection notices (off by default; the user turns them on in Ajustes): whether they are on, and the last " +
+            "ones shown (Wi‑Fi connected, disconnected, access point changed with its channels).", false,
+            schema(emptyList(), "limit" to prop("integer", "1–20, default 10."))),
     )
 
     fun available(access: Access) = tools.filter { !it.write || access == Access.WRITE }
@@ -127,6 +161,39 @@ object NetTools {
                 latency(s, g, i, data)
             }
             "network_motion" -> motion(data, limit(args, 5, 20))
+            "network_devices" -> devices(data, limit(args, 50, 100))
+            "network_device_detail" -> {
+                val id = (args.opt("id") as? Int) ?: (args.opt("id") as? Long)?.toInt() ?: throw ToolFailure("BAD_ARGUMENT", "«id» is a whole number.")
+                val list = searched(data)
+                val d = list.getOrNull(id - 1) ?: throw ToolFailure("NOT_FOUND", "No device with id $id in the last search (1–${list.size}).")
+                JSONObject().put("device", device(id, d, data, detail = true))
+            }
+            "network_lan_speed" -> limit(args, 10, 50).let { n ->
+                val all = data.lanTests()
+                if (all.isEmpty()) throw ToolFailure("NOT_FOUND", "No tests between phones yet: the user opens Redes › Velocidad › Entre dispositivos on two phones of the same Wi‑Fi.")
+                JSONObject().put("total", all.size).put("tests", JSONArray(all.take(n).map { r ->
+                    JSONObject().put("at", time(r.at, data)).put("peer", r.peer).put("download_mbps", r.down).put("upload_mbps", r.up)
+                        .put("ping_ms", r.ping).put("jitter_ms", r.jitter)
+                })).put("note", "Both phones on the same access point: each byte crosses the air twice, so about half of one hop.")
+            }
+            "network_ap_compare" -> compare(args, data)
+            "network_dns" -> {
+                val s = data.status(); val p = data.dnsPings()
+                val server = DnsPacket.server(s)
+                if (p.isEmpty()) throw ToolFailure("NOT_FOUND", if (server == null) "Not measured: the phone's DNS server is not on the local network or private DNS is on."
+                    else "No DNS readings yet: the user can open Redes › Señal › Latencia.")
+                val t = LatencyStats.of(p)
+                JSONObject().put("server", server ?: JSONObject.NULL).put("readings", t.count).put("average_ms", t.average ?: JSONObject.NULL)
+                    .put("jitter_ms", t.jitter ?: JSONObject.NULL).put("min_ms", t.min ?: JSONObject.NULL).put("max_ms", t.max ?: JSONObject.NULL)
+                    .put("loss_percent", t.lossPercent).put("at", time(data.now(), data))
+            }
+            "network_notices" -> limit(args, 10, 20).let { n ->
+                val (on, list) = data.notices()
+                JSONObject().put("enabled", on).put("notices", JSONArray(list.take(n).map { e ->
+                    JSONObject().put("at", time(e.at, data)).put("kind", e.kind.key).put("network", e.ssid)
+                        .put("from_channel", if (e.fromChannel > 0) e.fromChannel else JSONObject.NULL).put("to_channel", if (e.toChannel > 0) e.toChannel else JSONObject.NULL)
+                }))
+            }
             else -> throw ToolFailure("UNKNOWN_TOOL", "No tool named $name.")
         }
     }
@@ -149,6 +216,53 @@ object NetTools {
             }))
             .put("note", "Beta, from the Wi‑Fi signal strength only: it says something moved between the phone and the router, " +
                 "not who or what. Moving the phone, a microwave or the router itself can give false alerts.")
+    }
+
+    private fun time(at: Long, data: NetData) = Instant.ofEpochMilli(at).atZone(data.zone()).toLocalDateTime().withNano(0).toString()
+
+    private fun searched(data: NetData): List<Device> = data.lan().devices.ifEmpty {
+        throw ToolFailure("NOT_FOUND", "No search yet: the user taps «Buscar» in Redes › Descubrir › Wi‑Fi (the AI cannot start one).")
+    }
+
+    private fun devices(data: NetData, limit: Int): JSONObject {
+        val list = searched(data)
+        return JSONObject().put("searched_at", time(data.lan().at, data)).put("total", list.size)
+            .put("devices", JSONArray(list.take(limit).mapIndexed { i, d -> device(i + 1, d, data, detail = false) }))
+    }
+
+    /** A device without its address or hardware address: id, role, kind, name, sources and the user's checks. */
+    private fun device(id: Int, d: Device, data: NetData, detail: Boolean): JSONObject {
+        val o = JSONObject().put("id", id).put("role", d.role.key).put("kind", d.kind.key)
+            .put("name", d.name.ifBlank { if (d.role == Role.ME) "this phone" else JSONObject.NULL })
+            .put("sources", JSONArray(d.sources.map { it.key })).put("runs_redes", d.redes)
+        if (detail) o.put("said", JSONArray(d.hints.map { h ->
+            JSONObject().put("source", h.source.key).put("name", h.name.ifBlank { JSONObject.NULL }).put("kind", h.kind?.key ?: JSONObject.NULL)
+                .put("detail", h.detail.ifBlank { JSONObject.NULL })
+        }))
+        data.lan().note(d.ip)?.let { n ->
+            n.ping?.let { p -> o.put("ping", JSONObject().put("average_ms", p.average ?: JSONObject.NULL).put("loss_percent", p.lossPercent).put("readings", p.count).put("at", time(n.pingAt, data))) }
+            n.ports?.let { r -> o.put("ports", JSONObject().put("checked", r.checked).put("no_answer", r.silent).put("at", time(r.at, data))
+                .put("open", JSONArray(r.open.map { JSONObject().put("port", it).put("service", CommonPorts.name(it)) }))) }
+        }
+        return o
+    }
+
+    private fun compare(args: JSONObject, data: NetData): JSONObject {
+        val own = data.status().wifi
+        val name = if (args.has("name")) (args.opt("name") as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: throw ToolFailure("BAD_ARGUMENT", "«name» is a network name.")
+            else own?.ssid ?: throw ToolFailure("BAD_ARGUMENT", "The phone is not on a named Wi‑Fi now: pass «name».")
+        val aps = data.nearby()
+        val same = ApCompare.same(aps, name)
+        if (same.isEmpty()) throw ToolFailure("NOT_FOUND", if (aps.isEmpty()) "No Wi‑Fi list yet: the user has to allow «Wi‑Fi cercanas» in Redes."
+            else "No access point named «$name» in the last scan.")
+        val rows = ApCompare.rows(aps, same.map { it.bssid }.take(12), own)
+        val best = ApCompare.best(rows)
+        return JSONObject().put("network", name).put("access_points", JSONArray(rows.mapIndexed { i, r ->
+            JSONObject().put("n", i + 1).put("band", r.ap.band?.key ?: JSONObject.NULL).put("channel", r.ap.channel).put("width_mhz", r.ap.widthMhz)
+                .put("signal_dbm", r.ap.dbm).put("signal", r.level.key).put("distance_m", Math.round(r.metres * 10) / 10.0)
+                .put("channel_load", r.load).put("connected", r.connected).put("best", r === best)
+        })).put("note", "Distance is approximate (free-space loss); walls make it look farther. Signals of other access points come from the last scan.")
+            .also { o -> best?.let { b -> if (!b.connected && own?.ssid == name) o.put("advice", "Another access point of this network is ${b.ap.dbm - (own.dbm)} dB stronger here (${b.ap.band?.label}, channel ${b.ap.channel}).") } }
     }
 
     private fun status(s: Status, aps: List<AccessPoint>): JSONObject {

@@ -90,7 +90,9 @@ class McpHandler(private val tokens: () -> List<Token>, private val data: NetDat
         const val INSTRUCTIONS = "The phone's network analyser (Redes). network_status says how the phone is connected (Wi-Fi or " +
             "mobile, signal, band, channel, addresses), network_wifi_nearby lists the Wi-Fi networks around with a calmer channel " +
             "for the user's router, network_speed_history and network_speed_result give the speed tests made. With a read-and-write " +
-            "token the AI can run a test (network_speed_test); on mobile data only with allow_mobile, after asking the user. "
+            "token the AI can run a test (network_speed_test); on mobile data only with allow_mobile, after asking the user. " +
+            "network_devices and network_device_detail read the user's last search of their own Wi‑Fi (never addresses); " +
+            "network_lan_speed, network_ap_compare, network_dns and network_notices only read. "
         val DESTRUCTIVE = emptySet<String>()
         /** Read by Gateway Hub (as Stone's): which token this is and what it is for, never the secret. */
         const val TOKEN_META = "com.zirakusa/token"

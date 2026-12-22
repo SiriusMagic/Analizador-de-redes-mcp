@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -102,6 +103,7 @@ import java.util.Locale
 /** Internet's line on the latency charts; the router's (and the first SIM's) is a lighter blue. */
 val InternetColor = Look.Blue
 private val NearColor = Color(0xFF4FC3F7)
+private val DnsColor = Color(0xFFFFB74D)
 
 /**
  * «Señal»: «Agregar lugar» at the top; «Intensidad de señal» (Wi‑Fi: band, signal and PHY speed, then Señal ·
@@ -205,6 +207,7 @@ private const val LATENCY_WINDOW = 3 * 60_000L
             }
         }
     }
+    Group { Item(stringResource(R.string.compare), stringResource(R.string.compare_hint), onClick = { state.openCompare() }) }
 }
 
 @Composable private fun Summary(label: String, modifier: Modifier, value: @Composable () -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -245,6 +248,15 @@ private const val LATENCY_WINDOW = 3 * 60_000L
     val g = LatencyStats.of(state.gatewayPings); val i = LatencyStats.of(state.internetPings)
     if (showGateway) { LatencyRow(Icons.Outlined.Router, stringResource(R.string.gateway), state.status.gateway, g, NearColor); Divider() }
     LatencyRow(Icons.Outlined.Language, stringResource(R.string.latency_internet), "speed.cloudflare.com", i, InternetColor)
+    // «Servidor DNS»: only a DNS server of the local network (and without private DNS) is asked.
+    if (gateway) {
+        Divider()
+        val dns = com.zirakusa.redes.data.DnsPacket.server(state.status)
+        if (dns != null) {
+            val d = LatencyStats.of(state.dnsPings)
+            LatencyRow(Icons.Outlined.Dns, stringResource(R.string.latency_dns), dns + if (d.count > 0) " · " + stringResource(R.string.loss) + " ${d.lossPercent} %" else "", d, DnsColor)
+        } else Text(stringResource(R.string.dns_not_local), color = RedesColors.Muted, fontSize = 13.sp)
+    }
     val shown = if (showGateway) state.gatewayPings + state.internetPings else state.internetPings
     val range = Chart.ms(shown.mapNotNull { it.ms })
     fun pts(p: List<Ping>) = Chart.points(p.map { it.at to it.ms }, now, LATENCY_WINDOW, range)
