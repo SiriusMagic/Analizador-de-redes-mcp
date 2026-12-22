@@ -23,6 +23,12 @@ las exploraciones se conservan.
 - **Ajustes › Avisos de conexión** (apagados de fábrica): una notificación cuando el Wi‑Fi se conecta, se desconecta o
   cambia de punto de acceso (con los canales). Funcionan mientras Redes sigue abierta o en segundo plano; si Android
   cierra la app, se detienen. Nuevo permiso **POST_NOTIFICATIONS**, que se pide solo al encenderlos (Android 13+).
+- **Velocidad, aviso de datos limitados:** en una red con datos limitados, «Iniciar» primero avisa cuánto puede usar la
+  prueba, con «Cancelar», «Probar igual» y «No volver a preguntar».
+- **Compartir resultado:** debajo del resultado, como texto (fecha, red, ↓ ↑, latencia y fluctuación) a la app que elijas.
+  Sin herramienta MCP nueva: `network_speed_result` ya da lo mismo a Arka.
+- **Escanear › Salud del canal › un canal:** toca un canal para ver las redes en él y las de canales vecinos que lo
+  pisan con su ancho. Sin herramienta MCP nueva: `network_channel_health` y `network_wifi_nearby` ya dan canales y anchos.
 - **Privacidad y licencias** propias de Redes en `assets/familia/`, y archivo `LICENSE` (Apache 2.0) en el repositorio.
 
 **Herramientas MCP nuevas (todas de solo lectura; ninguna busca, escanea ni prueba una dirección que mande la IA):**
@@ -36,8 +42,14 @@ las exploraciones se conservan.
 | `network_dns` | latencia y pérdida del DNS local | «¿Mi DNS responde rápido?» |
 | `network_notices` | si los avisos están encendidos y los últimos | «¿Se cortó mi Wi‑Fi hoy?» |
 
+`network_lan_speed` da el nombre del otro teléfono (o «IP escrita» si lo escribiste) y su dirección local aparte, en
+`address`, como los hosts de «Latencia de red». Arka ve las direcciones locales del router, del DNS, de los hosts que
+escribiste y del otro teléfono; nunca las de los demás dispositivos de una búsqueda.
+
 La IA no puede iniciar la búsqueda, el ping, los puertos ni la prueba entre teléfonos: los inicia la persona en el
-teléfono. `network_latency_test` ahora también mide el DNS local (el del teléfono, nunca uno de la IA).
+teléfono. `network_latency_test` ahora también mide el DNS local (el del teléfono, nunca uno de la IA) y lo devuelve en `dns`.
+El toque al router se hace solo si el router está en la /24 del teléfono. La descripción UPnP tiene un tope total de 3 s
+y cada conexión de «Entre dispositivos» un tope de 15 s, además del de bytes.
 
 **No probado en un teléfono real** (solo con pruebas en el ordenador, con falsos y sin red): mDNS con NsdManager, la
 búsqueda SSDP, NetBIOS y SNMP reales, el ping ICMP, la prueba entre dos teléfonos de verdad, la latencia DNS real y las

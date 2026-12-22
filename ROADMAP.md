@@ -15,6 +15,9 @@
 - Nombres propios para dispositivos de la red (como «Editar» de los puntos de acceso).
 - Ficha Bluetooth con lectura GATT (nombre, fabricante, batería).
 - Exportar exploraciones como GPX y ajuste de unidades métrico/imperial.
+- Lugares: guardar también la señal y tecnología de cada SIM y el rendimiento medido en ese lugar.
+- Renombrar una exploración guardada (hoy se nombra solo al terminarla).
+- Fabricante por MAC con una tabla local: solo si algún protocolo de la red local llega a dar la MAC (Android ya no deja leer la tabla ARP).
 
 ## Excluido (no se hará)
 - Prueba de velocidad o datos de puntos de acceso desde routers o consolas de un fabricante: necesita su servidor o su cuenta.
@@ -22,3 +25,9 @@
 - Acceso remoto por VPN, invitaciones y su mosaico rápido: necesita nube y cuenta.
 - Lista de servidores de velocidad propios, datos del proveedor de Internet en línea, informes, analíticas y nube.
 - Accesorio medidor externo de un fabricante.
+- Cuenta de un fabricante: registro, inicio de sesión, SSO, passkeys, doble factor y CAPTCHA.
+- Catálogo de productos y firmware descargados de un fabricante.
+- Comentarios, comunidad e informes de problemas en línea.
+- Puntos de acceso vecinos medidos AP↔AP: solo los da el router de un fabricante (B), sin alternativa local.
+- Reconocer con la cámara equipos de un fabricante (B): necesita su modelo propio.
+- Herramientas MCP `network_ping`, `network_port_scan`, `network_lan_peers`, `network_lan_speed_test` y `network_ap_detail` (sugeridas por la especificación): no se ofrecen porque Arka nunca inicia búsquedas, escaneos ni pruebas contra direcciones; la persona los inicia en el teléfono y Arka solo lee los resultados (`network_devices`, `network_device_detail`, `network_lan_speed`, `network_ap_compare`).
