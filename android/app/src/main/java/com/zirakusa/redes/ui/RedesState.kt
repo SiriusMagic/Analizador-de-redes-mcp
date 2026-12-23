@@ -54,6 +54,7 @@ import com.zirakusa.redes.data.LanVoices
 import com.zirakusa.redes.data.Lan
 import com.zirakusa.redes.data.Peer
 import com.zirakusa.redes.data.PeerDial
+import com.zirakusa.redes.data.PeerDoor
 import com.zirakusa.redes.data.Ping
 import com.zirakusa.redes.data.PortProbe
 import com.zirakusa.redes.ui.theme.Accent
@@ -324,15 +325,20 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     private val lanHistory = LanHistory(kv)
     var lanResults by mutableStateOf(lanHistory.list()); private set
     var peers by mutableStateOf(emptyList<Peer>()); private set
-    /** The port this phone listens on while the page is open (0: not listening). */
-    var listenPort by mutableIntStateOf(0)
+    /** This phone's port: closed until the person allows a test ([com.zirakusa.redes.data.PeerWindow]). */
+    var door by mutableStateOf(PeerDoor())
     var lanPhase by mutableStateOf<Phase?>(null); private set
     var lanLive by mutableDoubleStateOf(0.0); private set
     var lanFraction by mutableFloatStateOf(0f); private set
     var lanLast by mutableStateOf<LanResult?>(null); private set
     var lanFailed by mutableStateOf(false); private set
 
-    fun peerFound(p: Peer) { if (peers.none { it.ip == p.ip && it.port == p.port }) peers = (peers + p).take(10) }
+    /** A phone waiting for a test: one row per address, with its last port (each opening has a new one). */
+    fun peerFound(p: Peer) {
+        val at = peers.indexOfFirst { it.ip == p.ip }
+        peers = if (at < 0) (peers + p).take(10) else peers.toMutableList().also { it[at] = p }
+    }
+    fun peerLost(name: String) { peers = peers.filterNot { it.name == name } }
     fun clearPeers() { peers = emptyList() }
 
     /** Runs the test against [peer] (found or typed), only on a tap and one at a time. */

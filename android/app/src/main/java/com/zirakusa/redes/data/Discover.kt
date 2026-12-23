@@ -16,7 +16,7 @@ enum class Role(val key: String) { GATEWAY("gateway"), ME("me"), OTHER("other") 
 data class Device(val ip: String, val role: Role, val name: String = "", val kind: DeviceKind = DeviceKind.UNKNOWN,
     val hints: List<LanHint> = emptyList()) {
     val sources: Set<Source> get() = hints.map { it.source }.toSet()
-    /** Another phone with Redes open on «Entre dispositivos» (it offers [Mdns.REDES]). */
+    /** Another phone with Redes waiting for a test on «Entre dispositivos» (it offers [Mdns.REDES]). */
     val redes: Boolean get() = hints.any { it.kind == DeviceKind.REDES }
 }
 

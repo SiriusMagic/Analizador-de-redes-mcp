@@ -48,6 +48,8 @@ import com.zirakusa.redes.data.Distance
 import com.zirakusa.redes.data.Lan
 import com.zirakusa.redes.data.LatencyStats
 import com.zirakusa.redes.data.Peer
+import com.zirakusa.redes.data.PeerDoor
+import com.zirakusa.redes.data.PeerEnd
 import com.zirakusa.redes.data.Phase
 import com.zirakusa.redes.data.Role
 import com.zirakusa.redes.data.Source
@@ -139,24 +141,20 @@ private fun sourceName(s: Source) = when (s) { Source.DNS -> "DNS"; Source.MDNS 
 }
 
 /**
- * «Velocidad › Entre dispositivos»: while this page is open the phone listens on a random port of its own address
- * (only phones of the same /24) and looks for others with Redes; a tap on one measures ping, download and upload.
+ * «Velocidad › Entre dispositivos»: while this page is open it looks for other phones with Redes (no port); a tap on
+ * one measures ping, download and upload. The phone's own port is closed until «Permitir que otro teléfono mida».
  */
 @Composable fun LanSpeedScreen(state: RedesState, actions: AppActions, zone: ZoneId = ZoneId.systemDefault()) {
     val own = Lan.own(state.status)
     DisposableEffect(own) {
-        if (own != null) actions.lanStart(own)
+        if (own != null) actions.lanLook(own)
         onDispose { actions.lanStop(); state.clearPeers() }
     }
     var typed by rememberSaveable { mutableStateOf("") }
     Sheet(stringResource(R.string.lan_speed), onBack = { state.page = Page.MAIN }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (own == null) { Group { Text(stringResource(R.string.discover_no_lan), Modifier.padding(20.dp), color = RedesColors.Muted) }; return@Column }
-            Group { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.lan_listening), style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
-                Text(if (state.listenPort > 0) "$own:${state.listenPort}" else "—", style = MaterialTheme.typography.headlineSmall, color = Look.Blue)
-                Text(stringResource(R.string.lan_listening_hint), color = RedesColors.Muted, fontSize = 13.sp)
-            } }
+            DoorCard(state.door, own, actions)
             val running = state.lanPhase != null
             if (running || state.lanLast != null) Group { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (running) {
@@ -203,6 +201,30 @@ private fun sourceName(s: Source) = when (s) { Source.DNS -> "DNS"; Source.MDNS 
                 } }
                 Group { Item(stringResource(R.string.clear_history), null, onClick = { state.clearLan() }) }
             }
+        }
+    }
+}
+
+/** Whether this phone's port is open: closed, with the button that opens it; open, its address, for whom and until when. */
+@Composable private fun DoorCard(door: PeerDoor, own: String, actions: AppActions) = Group {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (door.open) {
+            Text(stringResource(R.string.lan_listening), style = MaterialTheme.typography.titleMedium, color = Look.Warn)
+            Text("$own:${door.port}", style = MaterialTheme.typography.headlineSmall, color = Look.Blue)
+            Text(if (door.measuring) stringResource(R.string.lan_door_measuring, door.peer.orEmpty(), door.clock) else stringResource(R.string.lan_door_left, door.clock),
+                color = RedesColors.Text, fontSize = 15.sp)
+            if (door.peer != null && !door.measuring) Text(stringResource(R.string.lan_door_peer, door.peer), color = RedesColors.Text, fontSize = 15.sp)
+            Text(stringResource(R.string.lan_listening_hint), color = RedesColors.Muted, fontSize = 13.sp)
+            StartButton(stringResource(R.string.lan_door_close), enabled = true, onClick = actions.lanClose)
+        } else {
+            Text(stringResource(R.string.lan_door_closed), style = MaterialTheme.typography.titleMedium, color = RedesColors.Text)
+            when (door.end) {
+                PeerEnd.DONE -> R.string.lan_end_done; PeerEnd.LIMIT -> R.string.lan_end_limit; PeerEnd.CAP -> R.string.lan_end_cap
+                PeerEnd.LEFT -> R.string.lan_end_left; PeerEnd.FAILED -> R.string.lan_end_failed
+                PeerEnd.PERSON, null -> null
+            }?.let { Text(stringResource(it), color = RedesColors.Text, fontSize = 15.sp) }
+            Text(stringResource(R.string.lan_door_closed_hint), color = RedesColors.Muted, fontSize = 13.sp)
+            StartButton(stringResource(R.string.lan_door_allow), enabled = true) { actions.lanOpen(own) }
         }
     }
 }

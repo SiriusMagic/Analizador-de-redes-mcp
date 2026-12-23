@@ -11,7 +11,7 @@
 ## Your local network
 - «Discover» asks only your own network when you tap «Search»: a knock at each address of your network, mDNS, SSDP (and the UPnP description of devices on your network), NetBIOS and the system name over read-only SNMP. The list lives in memory and is not kept.
 - A device's page pings it and checks a short list of common ports only when you tap, and only on your network. No passwords, no attacks.
-- «Between devices» opens a random port only while that page is open, and only accepts phones of your own network. The results are kept on the phone.
+- «Between devices» opens no port when you enter. Only if you tap «Let another phone measure» does it open a random one and announce it on your network; it accepts a single phone of your own network and closes when the test ends, after 2 minutes without a test, after 3 minutes in any case, or when you leave the page or the app. The AI cannot open it. The results are kept on the phone.
 - DNS latency is measured only when your DNS server is on your network and private DNS is off.
 
 ## Permissions

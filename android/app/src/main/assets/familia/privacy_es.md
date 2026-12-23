@@ -11,7 +11,7 @@
 ## Tu red local
 - «Descubrir» pregunta solo a tu propia red cuando tocas «Buscar»: un toque a cada dirección de tu red, mDNS, SSDP (y la descripción UPnP de equipos de tu red), NetBIOS y el nombre del sistema por SNMP de solo lectura. La lista vive en memoria y no se guarda.
 - La ficha de un dispositivo hace ping y revisa una lista corta de puertos comunes solo cuando tú lo tocas y solo en tu red. Sin contraseñas ni ataques.
-- «Entre dispositivos» abre un puerto al azar solo mientras esa página está abierta, y solo acepta teléfonos de tu misma red. Los resultados se guardan en el teléfono.
+- «Entre dispositivos» no abre ningún puerto al entrar. Solo si tocas «Permitir que otro teléfono mida» abre uno al azar y lo anuncia en tu red; acepta un único teléfono de tu misma red y se cierra al terminar la prueba, a los 2 minutos sin prueba, a los 3 minutos en cualquier caso, o al salir de la página o de la app. La IA no puede abrirlo. Los resultados se guardan en el teléfono.
 - La latencia del DNS se mide solo si tu servidor DNS está en tu red y el DNS privado está apagado.
 
 ## Permisos

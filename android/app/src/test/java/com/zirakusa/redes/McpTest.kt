@@ -236,6 +236,7 @@ class McpTest {
         val typed = ok("network_lan_speed").getJSONArray("tests").getJSONObject(1)                // a typed phone: a label, its address apart
         assertEquals("IP escrita", typed.getString("peer")); assertEquals("192.168.1.31", typed.getString("address"))
         assertEquals("BAD_ARGUMENT", code("network_lan_speed", JSONObject().put("peer", "192.168.1.30:4000")))     // the AI never picks a phone
+        for (arg in listOf("open", "listen", "port")) assertEquals("BAD_ARGUMENT", code("network_lan_speed", JSONObject().put(arg, true)))   // nor opens this one's port
 
         data.around = Nets.around + com.zirakusa.redes.data.AccessPoint("Casa", "aa:bb:cc:00:00:09", 5180, -45, com.zirakusa.redes.data.Security.WPA2, 80, 5210)
         val c = ok("network_ap_compare")

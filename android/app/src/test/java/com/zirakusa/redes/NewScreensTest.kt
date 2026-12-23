@@ -14,6 +14,8 @@ import com.zirakusa.redes.data.LanVoices
 import com.zirakusa.redes.data.MapValues
 import com.zirakusa.redes.data.Peer
 import com.zirakusa.redes.data.PeerDial
+import com.zirakusa.redes.data.PeerDoor
+import com.zirakusa.redes.data.PeerEnd
 import com.zirakusa.redes.data.PeerLink
 import com.zirakusa.redes.data.PeerProtocol
 import com.zirakusa.redes.data.Reach
@@ -27,6 +29,7 @@ import com.zirakusa.redes.ui.RedesState
 import com.zirakusa.redes.ui.theme.RedesTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,20 +115,40 @@ class NewScreensTest {
 
     @Test fun betweenPhonesAndCompare() {
         val s = state(); s.refresh()
-        var listening: String? = null
-        compose.setContent { RedesTheme(s.themeMode, s.accent) { RedesApp(s, AppActions(lanStart = { listening = it; s.listenPort = 41234 }, lanStop = { listening = null })) } }
+        var looking: String? = null; var opened = 0
+        val actions = AppActions(lanLook = { looking = it }, lanStop = { looking = null; s.door = PeerDoor() },
+            lanOpen = { assertEquals("192.168.1.23", it); opened++; s.door = PeerDoor(41234, 104_200) }, lanClose = { s.door = PeerDoor(end = PeerEnd.PERSON) })
+        compose.setContent { RedesTheme(s.themeMode, s.accent) { RedesApp(s, actions) } }
         s.page = Page.LAN_SPEED
         compose.waitForIdle()
-        assertEquals("192.168.1.23", listening)
-        compose.onNodeWithText("192.168.1.23:41234").assertExists()
+        assertEquals("192.168.1.23", looking); assertEquals(0, opened)                             // opening the page only looks: no port
+        compose.onNodeWithText("Puerto cerrado").assertExists(); compose.onNodeWithText("192.168.1.23:", substring = true).assertDoesNotExist()
+        shot("lan-closed")
+        compose.onNodeWithText("Permitir que otro teléfono mida").performClick()
+        assertEquals(1, opened)
+        compose.onNodeWithText("192.168.1.23:41234").assertExists(); compose.onNodeWithText("Se cierra solo en 1:45").assertExists()
+        compose.onNodeWithText("Puerto cerrado").assertDoesNotExist()
+        shot("lan-open")
+        s.door = PeerDoor(41234, 170_000, "192.168.1.30", measuring = true)
+        compose.onNodeWithText("Midiendo con 192.168.1.30. Se cierra al terminar o, como mucho, en 2:50.").assertExists()
+        compose.onNodeWithText("Cerrar puerto").performClick()
+        compose.onNodeWithText("Puerto cerrado").assertExists(); compose.onNodeWithText("192.168.1.23:41234").assertDoesNotExist()
+        s.door = PeerDoor(end = PeerEnd.LIMIT)                                                     // closed by itself: it says why
+        compose.onNodeWithText("Se cerró: pasaron 2 minutos sin prueba.").assertExists()
+        compose.onNodeWithText("Permitir que otro teléfono mida").performClick()                   // open again when the page is left
+        assertEquals(2, opened)
+        s.peerFound(Peer("Redes Teléfono de prueba", "192.168.1.30", 39999))
         s.peerFound(Peer("Redes Teléfono de prueba", "192.168.1.30", 40000))
+        assertEquals(listOf(40000), s.peers.map { it.port })                                       // opened again: its new port, one row
+        s.peerFound(Peer("Redes Otro", "192.168.1.31", 40001)); s.peerLost("Redes Otro")
+        compose.onNodeWithText("Redes Otro").assertDoesNotExist()                                  // it closed its port
         compose.onNodeWithText("Redes Teléfono de prueba").performClick()
         compose.waitUntil(10_000) { s.lanResults.isNotEmpty() }
         assertTrue(s.lanResults.first().down > 0)
         shot("lan-speed")
         s.page = Page.MAIN
         compose.waitForIdle()
-        assertEquals(null, listening)                                                              // leaving the page stops listening
+        assertEquals(null, looking); assertFalse(s.door.open)                                      // leaving the page stops it all
         s.openCompare()
         compose.onNodeWithText("Comparar AP").assertExists(); compose.onNodeWithText("Mejor").assertExists()
         shot("compare")

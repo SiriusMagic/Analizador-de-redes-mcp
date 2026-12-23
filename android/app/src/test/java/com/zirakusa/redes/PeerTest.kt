@@ -39,9 +39,9 @@ import java.io.PipedOutputStream
 class PeerTest {
     /** A fake other phone: every connection is a pair of pipes to [PeerProtocol.serve] on its own thread. */
     private class FakePhone : PeerDial {
-        var opened = 0
+        val opened = java.util.concurrent.atomic.AtomicInteger()   // two streams open at once
         override fun open(): PeerLink {
-            opened++
+            opened.incrementAndGet()
             val toServer = PipedOutputStream(); val serverIn = PipedInputStream(toServer, 1 shl 16)
             val toClient = PipedOutputStream(); val clientIn = PipedInputStream(toClient, 1 shl 16)
             Thread { runCatching { PeerProtocol.serve(serverIn, toClient) }; runCatching { toClient.close() }; runCatching { serverIn.close() } }.apply { isDaemon = true }.start()
@@ -56,7 +56,7 @@ class PeerTest {
             .run("Redes Teléfono de prueba") { p, _, _ -> phases += p }
         assertTrue(r.down > 0); assertTrue(r.up > 0); assertTrue(r.ping >= 0)
         assertEquals("Redes Teléfono de prueba", r.peer)
-        assertEquals(1 + 2 + 2, other.opened)                                   // one for the pings, two each way
+        assertEquals(1 + 2 + 2, other.opened.get())                                 // one for the pings, two each way
         assertTrue(phases.containsAll(listOf(Phase.PING, Phase.DONE)))
     }
 

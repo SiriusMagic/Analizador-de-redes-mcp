@@ -61,9 +61,14 @@ class AppActions(
     val startMotion: (onHeading: (Float) -> Unit, onStep: () -> Unit) -> Unit = { _, _ -> },
     val stopMotion: () -> Unit = {},
     val shareSurvey: (com.zirakusa.redes.data.Survey) -> Unit = {},
-    /** «Entre dispositivos»: listen on the phone's own address [own] and look for other Redes phones, only while that page is open. */
-    val lanStart: (own: String) -> Unit = {},
+    /**
+     * «Entre dispositivos»: looks for other Redes phones while that page is open (no port), and stops everything on
+     * leaving it; opens the port on the phone's own address [own] only on the person's tap, and closes it.
+     */
+    val lanLook: (own: String) -> Unit = {},
     val lanStop: () -> Unit = {},
+    val lanOpen: (own: String) -> Unit = {},
+    val lanClose: () -> Unit = {},
     /** «Avisos de conexión»: turns them on (asking Android for the notifications permission) or off. */
     val notices: ((Boolean) -> Unit)? = null,
     /** «Compartir»: a result as plain text to the app the person picks. */

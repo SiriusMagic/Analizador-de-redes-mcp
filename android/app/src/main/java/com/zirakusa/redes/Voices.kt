@@ -14,6 +14,8 @@ import com.zirakusa.redes.data.Ssdp
 import com.zirakusa.redes.data.UpnpInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -27,7 +29,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * «Descubrir › Buscar»: how the devices of the local network say who they are. Everything stays on the local network:
  * mDNS through Android's NsdManager, one SSDP search to the multicast group, NetBIOS and SNMP questions to addresses of
- * the /24, and UPnP descriptions only from an address of the /24 ([Ssdp.safeLocation]), with no redirects.
+ * the /24, and UPnP descriptions only from an address of the /24 ([Ssdp.safeLocation]), with no redirects. Each UDP
+ * socket lives for one question (3 s at most, less when the search is stopped) and is always closed; none waits for others.
  */
 class Voices(context: Context) : LanVoices {
     private companion object { const val DESCRIBE_MS = 3_000L }
@@ -62,7 +65,7 @@ class Voices(context: Context) : LanVoices {
                 s.send(DatagramPacket(q, q.size, InetAddress.getByAddress(byteArrayOf(239.toByte(), 255.toByte(), 255.toByte(), 250.toByte())), Ssdp.PORT))
                 val buf = ByteArray(2048)
                 val end = System.currentTimeMillis() + ms.coerceAtMost(3_000)
-                while (System.currentTimeMillis() < end && answers.size < 64) {
+                while (isActive && System.currentTimeMillis() < end && answers.size < 64) {
                     val p = DatagramPacket(buf, buf.size)
                     try { s.receive(p) } catch (_: SocketTimeoutException) { continue }
                     val from = p.address.hostAddress ?: continue
@@ -71,6 +74,7 @@ class Voices(context: Context) : LanVoices {
                 }
             }
         }
+        ensureActive()   // «Detener»: no description is asked for
         // All descriptions together never take more than [DESCRIBE_MS]: after that, only the SSDP answer is kept.
         val stop = System.currentTimeMillis() + DESCRIBE_MS
         answers.mapNotNull { (ip, h) ->
@@ -107,6 +111,7 @@ class Voices(context: Context) : LanVoices {
         runCatching {
             DatagramSocket().use { s ->
                 s.soTimeout = 700
+                s.connect(a, port)   // Android drops whatever any other address sends to this socket
                 val q = question(id)
                 s.send(DatagramPacket(q, q.size, a, port))
                 val buf = ByteArray(1500)

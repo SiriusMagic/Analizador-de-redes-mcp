@@ -11,6 +11,9 @@ import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
 
+/** What a connection asks for in its first line; a test goes in this order (one PING, some DOWN at once, some UP at once). */
+enum class PeerMode { PING, DOWN, UP }
+
 /**
  * «Velocidad › Entre dispositivos»: Redes' own small protocol between two phones of the same local network. The client
  * opens a connection and sends one line: «REDES/1 PING» (then each «PING» line gets «PONG»), «REDES/1 DOWN» (the
@@ -37,25 +40,30 @@ object PeerProtocol {
         }
     }
 
-    /** The listening side of one connection (blocking; the app runs it on its own thread and closes the socket after). */
-    fun serve(input: InputStream, output: OutputStream, clock: () -> Long = System::currentTimeMillis) {
+    /**
+     * The listening side of one connection (blocking; the app runs it on its own thread and closes the socket after).
+     * [allow] decides, once the first line is right, whether this phone may go on ([PeerWindow.hello]).
+     */
+    fun serve(input: InputStream, output: OutputStream, allow: (PeerMode) -> Boolean = { true }, clock: () -> Long = System::currentTimeMillis) {
         val end = clock() + MAX_MS
-        when (readLine(input)) {
-            "$HELLO PING" -> {
+        val line = readLine(input)
+        val mode = PeerMode.entries.firstOrNull { line == "$HELLO $it" } ?: return
+        if (!allow(mode)) return
+        when (mode) {
+            PeerMode.PING -> {
                 output.write("PONG\n".toByteArray()); output.flush()
-                while (readLine(input) == "PING") { output.write("PONG\n".toByteArray()); output.flush() }
+                while (clock() < end && readLine(input) == "PING") { output.write("PONG\n".toByteArray()); output.flush() }
             }
-            "$HELLO DOWN" -> {
+            PeerMode.DOWN -> {
                 val block = ByteArray(BLOCK)
                 var sent = 0L
                 while (sent < MAX_BYTES && clock() < end) { output.write(block); sent += BLOCK }
             }
-            "$HELLO UP" -> {
+            PeerMode.UP -> {
                 val block = ByteArray(BLOCK)
                 var got = 0L
                 while (got < MAX_BYTES && clock() < end) { val n = input.read(block); if (n < 0) break; got += n }
             }
-            else -> Unit
         }
     }
 }
@@ -85,7 +93,7 @@ data class Peer(val name: String, val ip: String, val port: Int) {
     }
 }
 
-/** Only phones of the same /24 may connect to the listening side (and only while its screen is open). */
+/** Only phones of the same /24 may connect to the listening side (and only while the person has its port open, [PeerWindow]). */
 object PeerGuard {
     fun accept(remote: String, own: String) = Lan.sameNet(remote, own) && remote != own
 }

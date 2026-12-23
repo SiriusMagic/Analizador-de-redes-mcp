@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
             signalLog = Live.signal, roaming = Live.roaming(values), meter = Live.latency, reach = Local, model = phone.model(),
             surveyStore = SurveyStore(java.io.File(filesDir, "surveys")), presence = Live.presence,
             voices = Voices(this), probe = Local, devicePinger = Local, lan = Live.lan, dial = Peers::dial)
-        peers = Peers(this, phone.model())
+        peers = Peers(this, phone.model()) { runOnUiThread(::door) }
         Notices.apply(this)
         presence = PresenceWatch(this, phone, Live.presence)
         runner.listener = { p, v, f -> runOnUiThread { state.progress(p, v, f) } }
@@ -88,8 +88,10 @@ class MainActivity : ComponentActivity() {
             allowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
             startMotion = { heading, step -> motion.start(heading, step) }, stopMotion = { motion.stop() },
             shareSurvey = { SurveyShare.share(this, it) },
-            lanStart = ::startPeers,
-            lanStop = { peers.stop(); state.listenPort = 0 },
+            lanLook = { look(it, fresh = true) },
+            lanStop = { peers.leave(); door() },
+            lanOpen = { peers.open(it); door() },
+            lanClose = { peers.close(); door() },
             notices = ::setNotices,
             shareText = { text -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) })
         ContextCompat.registerReceiver(this, scans, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -117,18 +119,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume(); permissions(); state.reload(); phone.scan()
-        if (state.page == Page.LAN_SPEED) com.zirakusa.redes.data.Lan.own(phone.status())?.let(::startPeers)
+        // Only the search for other phones comes back; the port of «Entre dispositivos» stays closed until a new tap.
+        if (state.page == Page.LAN_SPEED) com.zirakusa.redes.data.Lan.own(phone.status())?.let { look(it, fresh = false) }
     }
-    // «Entre dispositivos» listens only while its page is on screen: leaving the app closes the port.
-    override fun onPause() { peers.stop(); state.listenPort = 0; ble.stop(); state.bleListening = false; presence.stop(); Live.presenceRunning = false; state.motionOn = false; super.onPause() }
-    override fun onDestroy() { unregisterReceiver(scans); peers.stop(); super.onDestroy() }
+    // Leaving the app closes the port of «Entre dispositivos», if it was open, and stops the search.
+    override fun onPause() { peers.leave(); state.clearPeers(); door(); ble.stop(); state.bleListening = false; presence.stop(); Live.presenceRunning = false; state.motionOn = false; super.onPause() }
+    override fun onDestroy() { unregisterReceiver(scans); peers.leave(); super.onDestroy() }
+
+    /** «Entre dispositivos»: looks for other phones (no port), and copies what the port is doing for the screen. */
+    private fun look(own: String, fresh: Boolean) {
+        peers.look(own, fresh, { p -> runOnUiThread { state.peerFound(p) } }, { name -> runOnUiThread { state.peerLost(name) } }); door()
+    }
+    private fun door() { state.door = peers.door() }
 
     /**
      * «Avisos de conexión»: on Android 13+ they need the notifications permission, asked only when the person turns
      * them on here (never at start).
      */
-    private fun startPeers(own: String) { peers.start(own) { p -> runOnUiThread { state.peerFound(p) } }; state.listenPort = peers.port }
-
     private fun setNotices(on: Boolean) {
         if (on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             askNotify.launch(Manifest.permission.POST_NOTIFICATIONS); return

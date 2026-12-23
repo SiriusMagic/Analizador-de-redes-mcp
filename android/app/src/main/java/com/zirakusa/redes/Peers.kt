@@ -3,62 +3,70 @@ package com.zirakusa.redes
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.SystemClock
 import com.zirakusa.redes.data.Lan
 import com.zirakusa.redes.data.Mdns
 import com.zirakusa.redes.data.Peer
 import com.zirakusa.redes.data.PeerDial
-import com.zirakusa.redes.data.PeerGuard
+import com.zirakusa.redes.data.PeerDoor
+import com.zirakusa.redes.data.PeerEnd
 import com.zirakusa.redes.data.PeerLink
-import com.zirakusa.redes.data.PeerProtocol
+import com.zirakusa.redes.data.PeerWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.Socket
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * «Velocidad › Entre dispositivos»: the listening side and the search for the other phone. The listening side opens a
- * TCP port that Android picks at random on the phone's own address, accepts only phones of the same /24
- * ([PeerGuard]), at most [MAX_LINKS] at a time, announces itself over mDNS ([Mdns.REDES]) and stops as soon as the
- * screen closes ([stop]). Nothing is listened to otherwise.
+ * «Velocidad › Entre dispositivos», the Android side. Two separate things: looking for other phones over mDNS ([look]:
+ * no port, nothing announced; while the page is in view) and listening ([open]: a port and its mDNS announcement,
+ * [Mdns.REDES], only after the person's tap). [PeerWindow] decides when the port closes and who may use it, and
+ * [PeerServer] holds it; the announcement goes away with the port. [changed] is called from any thread.
  */
-class Peers(context: Context, private val model: String) {
+class Peers(context: Context, private val model: String, changed: () -> Unit) {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
-    private var server: ServerSocket? = null
+    private val window = PeerWindow(SystemClock::elapsedRealtime)
+    private val server = PeerServer(window, changed, closed = ::silence)
     private var scope: CoroutineScope? = null
     private var registered: NsdManager.RegistrationListener? = null
     private var browsing: NsdManager.DiscoveryListener? = null
-    private val links = AtomicInteger()
 
-    /** The port the listening side is on (0: not listening). */
-    val port get() = server?.localPort ?: 0
+    /** The port as the screen shows it. */
+    fun door(): PeerDoor = server.door()
 
-    /** Starts listening on [own] (a private IPv4 of the phone); [found] gets each other Redes phone mDNS shows. */
-    fun start(own: String, found: (Peer) -> Unit) {
-        if (server != null || !Lan.isLocal(own)) return
-        val a = Local.address(own) ?: return
-        val s = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(a, 0), 4) } }.getOrNull() ?: return
-        server = s
-        val sc = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scope = it }
-        sc.launch {
-            while (!s.isClosed) {
-                val c = runCatching { s.accept() }.getOrNull() ?: break
-                val from = c.inetAddress?.hostAddress.orEmpty()
-                if (!PeerGuard.accept(from, own) || links.get() >= MAX_LINKS) { runCatching { c.close() }; continue }
-                links.incrementAndGet()
-                sc.launch {
-                    try { c.use { it.soTimeout = 15_000; it.tcpNoDelay = true; PeerProtocol.serve(it.getInputStream(), it.getOutputStream()) } }
-                    catch (_: Exception) { } finally { links.decrementAndGet() }
-                }
-            }
-        }
-        announce(s.localPort)
-        browse(own, s.localPort, found)
+    /**
+     * The page is in view ([fresh]) or the app came back to it: looks for other phones of the /24 of [own]. [found] gets
+     * each one, and [lost] the name of one that no longer waits for a test. Never opens the port.
+     */
+    fun look(own: String, fresh: Boolean, found: (Peer) -> Unit, lost: (String) -> Unit) {
+        window.enter(fresh)
+        if (browsing != null || !Lan.isLocal(own)) return
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        browse(own, found, lost)
     }
+
+    /** The person's tap: opens the port on [own] and announces it. */
+    @Synchronized fun open(own: String) {
+        val a = Local.address(own) ?: return
+        val port = server.open(a, own)
+        if (port > 0) announce(port)
+    }
+
+    /** «Cerrar puerto». */
+    fun close() = server.close(PeerEnd.PERSON)
+
+    /** The page or the app is left: closes the port and stops announcing and looking. */
+    fun leave() {
+        server.leave()
+        browsing?.let { l -> runCatching { nsd?.stopServiceDiscovery(l) } }; browsing = null
+        scope?.cancel(); scope = null
+    }
+
+    @Synchronized private fun silence() { registered?.let { l -> runCatching { nsd?.unregisterService(l) } }; registered = null }
 
     private fun announce(port: Int) {
         val manager = nsd ?: return
@@ -72,17 +80,19 @@ class Peers(context: Context, private val model: String) {
         if (runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, l) }.isSuccess) registered = l
     }
 
-    private fun browse(own: String, myPort: Int, found: (Peer) -> Unit) {
+    private fun browse(own: String, found: (Peer) -> Unit, lost: (String) -> Unit) {
         val manager = nsd ?: return
+        val here = ConcurrentHashMap.newKeySet<String>()
         val l = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
+                here += info.serviceName
                 scope?.launch {
                     Nsd.resolve(manager, info, 3_000)?.let { (ip, p) ->
-                        if (Lan.sameNet(ip, own) && !(ip == own && p == myPort) && ip != own) found(Peer(info.serviceName.take(60), ip, p))
+                        if (Lan.sameNet(ip, own) && ip != own && info.serviceName in here) found(Peer(info.serviceName.take(60), ip, p))
                     }
                 }
             }
-            override fun onServiceLost(info: NsdServiceInfo) = Unit
+            override fun onServiceLost(info: NsdServiceInfo) { here -= info.serviceName; lost(info.serviceName.take(60)) }
             override fun onDiscoveryStarted(type: String) = Unit
             override fun onDiscoveryStopped(type: String) = Unit
             override fun onStartDiscoveryFailed(type: String, code: Int) = Unit
@@ -91,17 +101,7 @@ class Peers(context: Context, private val model: String) {
         if (runCatching { manager.discoverServices(Mdns.REDES, NsdManager.PROTOCOL_DNS_SD, l) }.isSuccess) browsing = l
     }
 
-    /** Closes the port and stops announcing and looking. */
-    fun stop() {
-        registered?.let { l -> runCatching { nsd?.unregisterService(l) } }; registered = null
-        browsing?.let { l -> runCatching { nsd?.stopServiceDiscovery(l) } }; browsing = null
-        runCatching { server?.close() }; server = null
-        scope?.cancel(); scope = null
-    }
-
     companion object {
-        const val MAX_LINKS = 4
-
         /** Connections to [peer], only when it is on the /24 of [own]. */
         fun dial(peer: Peer, own: String): PeerDial = PeerDial {
             require(Lan.sameNet(peer.ip, own)) { "Not on your network" }

@@ -74,7 +74,7 @@ object Local : Pinger, Reach, DevicePinger, PortProbe {
 
     /**
      * The phone's DNS server (only a local one, [DnsPacket.server]): one question by UDP for the name the app already
-     * uses; ms until it answered, or null.
+     * uses; ms until it answered, or null. Its socket is closed with the answer, or after 1.5 s.
      */
     override suspend fun dns(server: String): Double? = withContext(Dispatchers.IO) {
         val a = address(server) ?: return@withContext null
@@ -82,6 +82,7 @@ object Local : Pinger, Reach, DevicePinger, PortProbe {
         runCatching {
             DatagramSocket().use { s ->
                 s.soTimeout = 1_500
+                s.connect(a, DnsPacket.PORT)   // Android drops whatever any other address sends to this socket
                 val q = DnsPacket.query(id)
                 val start = System.nanoTime()
                 s.send(DatagramPacket(q, q.size, a, DnsPacket.PORT))
