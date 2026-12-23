@@ -36,6 +36,10 @@ import com.zirakusa.redes.ui.theme.RedesTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.zirakusa.familia.Languages
+import com.zirakusa.familia.hub.HubAsk
+import com.zirakusa.familia.hub.HubIpc
+import com.zirakusa.redes.ui.AskEnd
+import androidx.compose.runtime.snapshotFlow
 
 /** Creates the state, reads the connection every 2 s while open, asks for the Wi‑Fi permissions and does what the screens ask. */
 class MainActivity : ComponentActivity() {
@@ -56,6 +60,7 @@ class MainActivity : ComponentActivity() {
         if (!granted) Toast.makeText(this, R.string.notices_permission, Toast.LENGTH_LONG).show()
         state.changeNotices(granted); Notices.apply(this)
     }
+    private val askAsks = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val scans = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = state.refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,8 +82,11 @@ class MainActivity : ComponentActivity() {
         runner.listener = { p, v, f -> runOnUiThread { state.progress(p, v, f) } }
         McpMode.onChanged = { state.reload() }
         McpMode.load(this)
+        HubIpc.load(this)
+        state.asks.onDecided = { AskNotes.cancel(this, it) }
+        state.asks.onEnd = { if (it != AskEnd.DONE) Toast.makeText(this, if (it == AskEnd.CHANGED) R.string.ask_changed else R.string.ask_gone, Toast.LENGTH_LONG).show() }
+        lifecycleScope.launch { snapshotFlow { HubIpc.enabled }.collect { if (it) askNotifications() } }
         val actions = AppActions(allowWifi = ::askWifi, scan = { if (!phone.scan()) Toast.makeText(this, R.string.scan_later, Toast.LENGTH_SHORT).show() },
-            openArka = ::openArka,
             allowPhone = { askPhone.launch(Manifest.permission.READ_PHONE_STATE) },
             appSettings = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
             allowBle = { askBle.launch(ble.permission) },
@@ -103,6 +111,7 @@ class MainActivity : ComponentActivity() {
             // While exploring, every second: each step notes the signal of that moment.
             delay(if (state.page == Page.SURVEY || state.page == Page.LATENCY) 1_000 else 2_000)
         } } }
+        if (savedInstanceState == null) handle(intent)
         setContent {
             RedesTheme(state.themeMode, state.accent) {
                 val light = RedesColors.isLight
@@ -117,8 +126,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+
+    /**
+     * Any app can open this screen with whatever it likes in its [intent]. Only two things are read, and both just show
+     * something: a request of Arka's by its number, and the page of the connection. Nothing here opens a port, looks for
+     * devices, tests or answers. An order opened again from the recent apps is an old one.
+     */
+    private fun handle(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.getStringExtra(ASK)?.let { intent.removeExtra(ASK); state.asks.review(it); return }
+        // Never away from a walk: its points would be lost.
+        if (HubAsk.opens(intent)) { intent.removeExtra(HubAsk.OPEN); if (state.page != Page.SURVEY) { state.openHub = true; state.page = Page.SETTINGS } }
+    }
+
+    /** Arka's questions need notifications (Android 13+): asked once, when the person turns the connection on. */
+    private fun askNotifications() {
+        val values = SharedValues(this)
+        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || values.get(ASKED) != null) return
+        values.put(ASKED, "1")
+        askAsks.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     override fun onResume() {
-        super.onResume(); permissions(); state.reload(); phone.scan()
+        super.onResume(); HubIpc.refresh(); permissions(); state.reload(); phone.scan()
         // Only the search for other phones comes back; the port of «Entre dispositivos» stays closed until a new tap.
         if (state.page == Page.LAN_SPEED) com.zirakusa.redes.data.Lan.own(phone.status())?.let { look(it, fresh = false) }
     }
@@ -153,10 +184,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
     }.toTypedArray())
 
-
-    /** «Modo MCP» in Ajustes: it is turned on, allowed on the phone and given tokens in Arka, so this opens Arka. */
-    private fun openArka() {
-        val open = packageManager.getLaunchIntentForPackage("com.zirakusa.gatewayhub")
-        if (open != null) startActivity(open) else Toast.makeText(this, R.string.mcp_no_arka, Toast.LENGTH_LONG).show()
+    companion object {
+        /** The number of a request of Arka's, from its notification. */
+        const val ASK = "ask"
+        private const val ASKED = "asked_notifications"
     }
 }

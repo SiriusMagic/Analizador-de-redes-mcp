@@ -1,3 +1,35 @@
+# Redes 1.0.2: gastar tus datos lo decides tú, no la IA
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador, con datos inventados y ataques simulados.
+>
+> **Reduce el riesgo, no lo elimina.** Una app con permiso de **accesibilidad** puede leer la pantalla y tocar por ti: contra
+> eso esta app no puede hacer nada. Los códigos en los nombres se reconocen por patrones: puede escaparse alguno.
+
+**Fallos corregidos**
+- **La IA podía gastar tus datos móviles** con solo decir que ya te había preguntado (`allow_mobile`). Tampoco avisaba en un
+  Wi‑Fi de uso medido, como el de otro teléfono. Ahora en los dos casos lo confirmas tú dentro de Redes.
+- **Los nombres salían tal cual:** una clave escrita en el nombre de una red, de un dispositivo o de otro teléfono le llegaba a
+  la IA y a Inicio. Ahora sale como `••••••`.
+
+**Lo que pide la IA**
+- Espera tu «Confirmar» dentro de Redes: medir la velocidad con datos móviles o en una red de uso medido. *Arka: «mide mi
+  velocidad».* Ves la red y cuántos MB puede gastar. En un Wi‑Fi normal sigue siendo inmediata, igual que medir la latencia.
+- Lo lees entero antes. Si ya estás en otra red o algo cambió desde que se pidió, no se hace nada. Como mucho 3 peticiones esperando y 5 cada diez
+  minutos (`TOO_MANY`); caducan en una hora. La notificación no tiene botones ni dice de qué se trata.
+- **Ninguna herramienta abre un puerto, busca dispositivos ni los examina.** Eso lo haces solo tú, tocando en Redes. Las reglas
+  del puerto de la 1.0.1 no cambian: se abre tras tu toque y solo durante la prueba.
+
+**Órdenes de otras apps**
+- Cualquier app puede abrir Redes, pero solo se muestra algo: nada se confirma, se borra ni se enciende desde fuera, y las
+  órdenes no se repiten al volver desde las apps recientes.
+
+**Conexión con Arka**
+- **Solo tú la enciendes, dentro de Redes** (Ajustes › Conexión IPC con Gateway Hub).
+- **Dura 1, 7 o 30 días** (7 de fábrica). **Al actualizar queda apagada** y la app lo explica una vez.
+- **Toda petición va firmada**, siempre. Las versiones de Arka que no firman dejan de funcionar.
+
+**Lo que pierdes:** un toque al medir con datos móviles desde Arka, y encender de nuevo la conexión cada cierto tiempo.
+
 # Redes 1.0.1: ningún puerto abierto hasta que tú lo permites
 
 **Instalación:** se actualiza encima de la 1.0.0 sin desinstalar (mismo certificado, SHA‑256 `63c0404f…f986cd`).

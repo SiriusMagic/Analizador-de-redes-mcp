@@ -155,6 +155,13 @@ class RedesState(kv: KeyValues, private val runner: Runner, private val read: ()
     val found get() = HistoryView.search(results, query)
 
     var tab by mutableStateOf(Tab.SPEED)
+    /** What Arka asks and only the person does: a speed test where data may cost money. */
+    val asks = AskDesk(kv) { com.zirakusa.redes.mcp.NetTools.still(it, read()) }
+    /** The person's answer to what was on the screen. */
+    fun answer(ask: com.zirakusa.redes.data.Ask, yes: Boolean) = asks.decide(ask, yes) { (canTest && !runner.running).also { if (it) startTest() } }
+    /** «Ajustes» opens on «Conexión IPC con Gateway Hub» (from its notification). */
+    var openHub by mutableStateOf(false)
+
     var page by mutableStateOf(Page.MAIN)
     var status by mutableStateOf(Status.NONE); private set
     var nearby by mutableStateOf(emptyList<AccessPoint>()); private set

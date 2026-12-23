@@ -1,5 +1,7 @@
 package com.zirakusa.redes
 
+import com.zirakusa.redes.data.Ask
+import com.zirakusa.redes.data.Asked
 import com.zirakusa.redes.data.Busy
 import com.zirakusa.redes.data.History
 import com.zirakusa.redes.data.Link
@@ -39,6 +41,9 @@ class McpTest {
         var around = Nets.around
         override fun nearby() = around
         override suspend fun speedTest(): Result { if (busy) throw Busy(); tests++; return history.add(Result(0, 1_700_000_000_000, 92.4, 18.1, 11.0, 2.0, now.link, now.networkName(), "UIO")) }
+        var asks = 0
+        var answer = Asked.WAITING
+        override fun ask(ask: Ask): Asked { if (answer == Asked.WAITING) asks++; return answer }
         override fun zone() = ZoneOffset.UTC
         override fun now() = 1_700_000_300_000
         var pings = listOf(Ping(1_700_000_290_000, 3.0), Ping(1_700_000_292_000, null))
@@ -133,9 +138,15 @@ class McpTest {
         assertEquals("READ_ONLY", code("network_speed_test", JSONObject(), reader))
         data.now = Nets.mobile
         assertEquals("ON_MOBILE_DATA", code("network_speed_test"))
-        assertEquals("Claro 4G", ok("network_speed_test", JSONObject().put("allow_mobile", true)).getJSONObject("test").getString("network"))
-        data.busy = true
-        assertEquals("BUSY", code("network_speed_test", JSONObject().put("allow_mobile", true)))
+        // Where data may cost money the AI's word is not enough (1.0.1 believed «allow_mobile»): the person says yes in Redes.
+        for (s in listOf(Nets.mobile, Nets.wifi.copy(metered = true))) {
+            data.now = s; val asked = ok("network_speed_test", JSONObject().put("allow_mobile", true))
+            assertTrue(asked.getBoolean("needs_confirmation")); assertFalse(asked.getBoolean("done")); assertFalse(asked.has("test"))
+        }
+        assertEquals(2, data.asks); assertEquals(0, data.tests)
+        data.answer = Asked.TOO_MANY; assertEquals("TOO_MANY", code("network_speed_test")); data.answer = Asked.SILENT; assertEquals("NOTIFICATIONS_OFF", code("network_speed_test"))
+        data.now = Nets.wifi; ok("network_speed_test"); data.busy = true
+        assertEquals("BUSY", code("network_speed_test"))
         data.now = Status(Link.NONE)
         assertEquals("NO_CONNECTION", code("network_speed_test"))
         assertEquals(1, data.tests)
@@ -287,8 +298,26 @@ class McpTest {
         assertEquals("NOT_SAME_DEVELOPER", ask("tool", arka = false).getString("error"))
         assertEquals("IPC_OFF", ask("tool").getString("error"))
         com.zirakusa.familia.hub.HubIpc.enable(true)
-        assertEquals(2, JSONObject(ask("tool").getString("response")!!).getInt("id"))
-        assertEquals("IPC_ONLY", ask("link").getString("error"))
-        com.zirakusa.familia.hub.HubIpc.enable(false)
+        // Without a signed session nothing runs, not even with the switch on (1.0.0 let the first ones through).
+        assertEquals("NO_SESSION", ask("tool").getString("error"))
+        val key = ByteArray(32) { 9 }
+        val hub = com.zirakusa.familia.hub.HubIpc
+        fun send(method: String, extras: android.os.Bundle) = hub.answer(method, extras, true, "com.zirakusa.gatewayhub", run = { com.zirakusa.redes.mcp.McpMode.local(it) })
+        send("handshake", android.os.Bundle().apply { putString("key", com.zirakusa.familia.hub.HubSession.encode(key)) })
+        assertEquals("BAD_NONCE", ask("tool").getString("error"))
+        val request = """{"jsonrpc":"2.0","id":2,"method":"tools/list"}"""
+        fun signed(n: Int, at: Long, body: String = request, sent: String = body) = android.os.Bundle().apply {
+            val nonce = com.zirakusa.familia.hub.HubSession.encode(ByteArray(16) { n.toByte() })
+            putString("request", sent); putString("nonce", nonce); putLong("at", at)
+            putString("mac", com.zirakusa.familia.hub.HubSession.run { encode(hmac(key, request(nonce, at, body))) })
+        }
+        val now = System.currentTimeMillis()
+        assertEquals(2, JSONObject(send("tool", signed(1, now)).getString("response")!!).getInt("id"))
+        assertEquals("REPLAY", send("tool", signed(1, now)).getString("error"))
+        assertEquals("STALE", send("tool", signed(2, now - 120_000)).getString("error"))
+        assertEquals("BAD_MAC", send("tool", signed(3, now, sent = request.replace("list", "call"))).getString("error"))
+        // Off, Arka can only ask: a notification, never the switch.
+        hub.enable(false)
+        assertEquals("NEEDS_PERSON", send("connect", android.os.Bundle()).getString("error")); assertFalse(hub.enabled)
     }
 }

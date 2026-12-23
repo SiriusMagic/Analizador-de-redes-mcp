@@ -1,5 +1,8 @@
 # Hoja de ruta
 
+## Primero
+- **Probar 1.0.2 en un teléfono real:** confirmar una prueba con datos móviles y la conexión con Arka tras actualizar.
+
 ## 0.2.0
 - Dispositivos en tu red (quién está conectado a tu Wi‑Fi).
 - Gráfico de la señal en el tiempo para encontrar el mejor lugar de la casa.

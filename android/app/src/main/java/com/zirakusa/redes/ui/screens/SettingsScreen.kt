@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,10 +30,12 @@ import com.zirakusa.familia.ui.FamiliaMcp
 
 /**
  * «Ajustes»: the app's own options, then the family's settings from Stone (module `familia`): Temas y personalización,
- * Pantalla inmersiva, Idioma, Modo MCP (opens Arka), Opiniones y sugerencias and Sobre Redes.
+ * Pantalla inmersiva, Idioma, Conexión IPC con Gateway Hub, Opiniones y sugerencias and Sobre Redes.
  */
-@Composable fun SettingsScreen(state: RedesState, openArka: () -> Unit = {}, notices: (Boolean) -> Unit = state::changeNotices) {
+@Composable fun SettingsScreen(state: RedesState, notices: (Boolean) -> Unit = state::changeNotices) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
+    // Arka asked for the connection: its page, where only the person turns it on.
+    LaunchedEffect(state.openHub) { if (state.openHub) { page = FamiliaPage.HUB; state.openHub = false } }
     page?.let { shown ->
         FamiliaPageScreen(shown, { page = it }) { AppLook(state.themeMode, state.accent, state::changeTheme, state::changeAccent) }
         return

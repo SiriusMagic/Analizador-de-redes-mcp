@@ -45,7 +45,6 @@ class AppActions(
     /** Asks Android to let Redes see the Wi‑Fi's name and the networks nearby. */
     val allowWifi: () -> Unit = {},
     val scan: () -> Unit = {},
-    val openArka: () -> Unit = {},
     /** Asks only for the phone permission (the SIMs), and opens the app's page in Android's settings if it was refused. */
     val allowPhone: () -> Unit = {},
     val appSettings: () -> Unit = {},
@@ -77,8 +76,9 @@ class AppActions(
 
 /** The whole app: the chosen tab over the bottom bar (Velocidad · Señal · Escanear · Descubrir), or a page over it. */
 @Composable fun RedesApp(state: RedesState, actions: AppActions = AppActions()) {
+    com.zirakusa.redes.ui.screens.AskDialog(state)
     when (state.page) {
-        Page.SETTINGS -> return SettingsScreen(state, actions.openArka, actions.notices ?: state::changeNotices)
+        Page.SETTINGS -> return SettingsScreen(state, actions.notices ?: state::changeNotices)
         Page.DISCOVER -> return DiscoverScreen(state, actions)
         Page.HISTORY -> return HistoryScreen(state)
         Page.SURVEY -> return SurveyScreen(state, actions)

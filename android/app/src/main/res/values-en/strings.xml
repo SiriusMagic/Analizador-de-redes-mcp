@@ -65,7 +65,7 @@
     <string name="summary_title">Your connection</string>
     <string name="summary_wifi">Wi‑Fi «%1$s» · %2$s signal</string>
     <string name="summary_test">↓ %1$.1f Mbps · ↑ %2$.1f Mbps · %3$d ms</string>
-    <string name="privacy_text">Redes has no ads or analytics. It reads what Android says about your connection, your SIMs (carrier, network type and signal) and the Wi‑Fi networks nearby; the location or nearby devices permissions only serve to see network names: it never reads or keeps where you are. The speed test downloads and uploads filler data with Cloudflare\'s public server (speed.cloudflare.com); nothing of yours is sent. Latency is measured to your network\'s router and to that same Cloudflare server. «Discover» only asks the addresses of your local network and listens to Bluetooth adverts nearby while it is open; those lists are never kept and never leave the phone. Tests and access point changes are kept only on this phone, out of cloud backups. Only if you turn on MCP mode, the AI you connect with a token can see your connection, signal, latency and tests (never other devices\' hardware addresses) and, with a read-and-write token, start a speed or latency test, through the relay.</string>
+    <string name="privacy_text">Redes has no ads or analytics. It reads what Android says about your connection, your SIMs (carrier, network type and signal) and the Wi‑Fi networks nearby; the location or nearby devices permissions only serve to see network names: it never reads or keeps where you are. The speed test downloads and uploads filler data with Cloudflare\'s public server (speed.cloudflare.com); nothing of yours is sent. Latency is measured to your network\'s router and to that same Cloudflare server. «Discover» only asks the addresses of your local network and listens to Bluetooth adverts nearby while it is open; those lists are never kept and never leave the phone. Tests and access point changes are kept only on this phone, out of cloud backups. Only if you turn on “IPC connection with Gateway Hub”, Arka (the family app with the same signature) can see inside the phone your connection, signal, latency and tests (never other devices\' hardware addresses) and start a speed or latency test; when the data may cost money, you confirm the speed test in Redes.</string>
     <string name="spectrum">Spectrum</string>
     <string name="spectrum_empty">No networks seen on %1$s.</string>
     <string name="connected">Connected</string>
@@ -164,7 +164,6 @@
     <string name="phone_denied">Without the phone permission the SIMs cannot be read. You can allow it in the app\'s settings (Permissions › Phone).</string>
     <string name="open_app_settings">Open app settings</string>
     <string name="history_short">History</string>
-    <string name="mcp_no_arka">Install Arka to turn MCP mode on.</string>
     <string name="tab_scan">Scan</string>
     <string name="profile">Profile and settings</string>
     <string name="speed_title">Speed test</string>
@@ -378,4 +377,14 @@
     <string name="channel_interfering">Neighbour channels that overlap it</string>
     <string name="channel_none">None.</string>
     <string name="channel_note">Networks on neighbour channels cover part of this one with their width; the stronger they are, the more they get in the way.</string>
+    <!-- What Arka asks for -->
+    <string name="requests_channel">Requests from Arka</string>
+    <string name="ask_title">Arka needs you to confirm something</string>
+    <string name="ask_hint">Tap to see it whole in Redes. Nothing happens unless you confirm it there.</string>
+    <string name="ask_confirm">Confirm</string>
+    <string name="ask_no">No</string>
+    <string name="ask_gone">That request is gone. Ask again if you need it.</string>
+    <string name="ask_changed">Something changed since it was asked: nothing was done.</string>
+    <string name="ask_speed">Arka asks to measure the speed now. It uses your data, which may cost money on this network:</string>
+    <string name="ask_speed_where">%1$s · up to %2$d MB</string>
 </resources>

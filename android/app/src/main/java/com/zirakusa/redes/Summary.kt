@@ -31,7 +31,7 @@ class SummaryProvider : ContentProvider() {
         if (context.packageManager.checkSignatures(context.packageName, caller) != PackageManager.SIGNATURE_MATCH) return null
         val r = context.resources
         val lines = SummaryLines.lines(Phone(context).status(), History(SharedValues(context)).list().firstOrNull(), System.currentTimeMillis(),
-            { s -> s.wifi?.let { w -> r.getString(R.string.summary_wifi, w.ssid ?: r.getString(R.string.wifi), r.getString(com.zirakusa.redes.ui.screens.levelName(w.level))) }
+            { s -> s.wifi?.let { w -> r.getString(R.string.summary_wifi, w.ssid?.let { com.zirakusa.redes.data.Secrets.mask(it) } ?: r.getString(R.string.wifi), r.getString(com.zirakusa.redes.ui.screens.levelName(w.level))) }
                 ?: r.getString(com.zirakusa.redes.ui.screens.linkName(s.link)) },
             { t -> r.getString(R.string.summary_test, t.down, t.up, t.ping.toInt()) })
         return Bundle().apply {

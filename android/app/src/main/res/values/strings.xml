@@ -66,7 +66,7 @@
     <string name="summary_title">Tu conexión</string>
     <string name="summary_wifi">Wi‑Fi «%1$s» · señal %2$s</string>
     <string name="summary_test">↓ %1$.1f Mbps · ↑ %2$.1f Mbps · %3$d ms</string>
-    <string name="privacy_text">Redes no tiene anuncios ni estadísticas. Lee lo que Android dice de tu conexión, de tus SIM (operador, tipo de red y señal) y de las redes Wi‑Fi cercanas; los permisos de ubicación o dispositivos cercanos solo sirven para ver nombres de redes: no lee ni guarda dónde estás. La prueba de velocidad descarga y sube datos de relleno con el servidor público de Cloudflare (speed.cloudflare.com); no envía nada tuyo. La latencia se mide al router de tu red y a ese mismo servidor de Cloudflare. «Descubrir» solo pregunta a las direcciones de tu red local y escucha los anuncios Bluetooth cercanos mientras está abierta; esas listas no se guardan ni salen del teléfono. Las pruebas y los cambios de punto de acceso se guardan solo en este teléfono, fuera de las copias en la nube. Solo si activas el Modo MCP, la IA que conectes con un token puede ver tu conexión, la señal, la latencia y tus pruebas (nunca las direcciones de hardware de otros dispositivos) y, si el token es de lectura y escritura, iniciar una prueba de velocidad o de latencia, a través del relay.</string>
+    <string name="privacy_text">Redes no tiene anuncios ni estadísticas. Lee lo que Android dice de tu conexión, de tus SIM (operador, tipo de red y señal) y de las redes Wi‑Fi cercanas; los permisos de ubicación o dispositivos cercanos solo sirven para ver nombres de redes: no lee ni guarda dónde estás. La prueba de velocidad descarga y sube datos de relleno con el servidor público de Cloudflare (speed.cloudflare.com); no envía nada tuyo. La latencia se mide al router de tu red y a ese mismo servidor de Cloudflare. «Descubrir» solo pregunta a las direcciones de tu red local y escucha los anuncios Bluetooth cercanos mientras está abierta; esas listas no se guardan ni salen del teléfono. Las pruebas y los cambios de punto de acceso se guardan solo en este teléfono, fuera de las copias en la nube. Solo si enciendes «Conexión IPC con Gateway Hub», Arka (la app de la familia con la misma firma) puede ver dentro del teléfono tu conexión, la señal, la latencia y tus pruebas (nunca las direcciones de hardware de otros dispositivos) e iniciar una prueba de velocidad o de latencia; si los datos pueden costar dinero, la de velocidad la confirmas tú en Redes.</string>
     <string name="spectrum">Espectro</string>
     <string name="spectrum_empty">No se ven redes en %1$s.</string>
     <string name="connected">Conectada</string>
@@ -165,7 +165,6 @@
     <string name="phone_denied">Sin el permiso de teléfono no se pueden leer las SIM. Puedes darlo en los ajustes de la app (Permisos › Teléfono).</string>
     <string name="open_app_settings">Abrir ajustes de la app</string>
     <string name="history_short">Historial</string>
-    <string name="mcp_no_arka">Instala Arka para activar el Modo MCP.</string>
     <string name="tab_scan">Escanear</string>
     <string name="profile">Perfil y ajustes</string>
     <string name="speed_title">Prueba de velocidad</string>
@@ -379,4 +378,14 @@
     <string name="channel_interfering">Canales vecinos que lo pisan</string>
     <string name="channel_none">Ninguna.</string>
     <string name="channel_note">Las redes de canales vecinos ocupan parte de este canal con su ancho; mientras más fuertes, más estorban.</string>
+    <!-- Lo que pide Arka -->
+    <string name="requests_channel">Peticiones de Arka</string>
+    <string name="ask_title">Arka necesita que confirmes algo</string>
+    <string name="ask_hint">Toca para verlo entero en Redes. No pasa nada si no lo confirmas allí.</string>
+    <string name="ask_confirm">Confirmar</string>
+    <string name="ask_no">No</string>
+    <string name="ask_gone">Esa petición ya no está. Pídela de nuevo si la necesitas.</string>
+    <string name="ask_changed">Algo cambió desde que se pidió: no se hizo nada.</string>
+    <string name="ask_speed">Arka pide medir la velocidad ahora. Usa tus datos, que pueden costar dinero en esta red:</string>
+    <string name="ask_speed_where">%1$s · hasta %2$d MB</string>
 </resources>

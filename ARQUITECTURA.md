@@ -25,6 +25,14 @@ Carpeta = package (`android/app/src/main/java/com/zirakusa/redes/`):
 | `SurveyShare.kt` | «Compartir» una exploración: dibuja su mapa en un PNG de la caché y lo pasa con `SurveyFiles` (FileProvider propio) a la app que elija la persona. |
 | `MainActivity.kt` | Crea el estado, lee la conexión cada 2 s mientras está abierta (la latencia con Velocidad o Señal a la vista, y cada segundo en Latencia de red), escucha nuevas búsquedas, pide permisos (la cámara solo al crear una exploración) e «Ir al Hub». |
 
+## Quién hace cada cosa (1.0.2)
+- **La IA propone, la persona hace.** La herramienta guarda una petición congelada (`data/Requests.kt`) y `AskNotes` avisa sin
+  botones ni datos; `AskDesk` la enseña entera y la hace una vez, solo si la red es la misma que cuando se pidió. La respuesta lleva
+  `needs_confirmation: true, done: false`.
+- **`MainActivity.handle`** es la única entrada de órdenes: solo muestra algo e ignora las repetidas desde recientes.
+- **Nombres:** los de redes, dispositivos y teléfonos pasan por `Secrets` al salir (`NetTools.named`, `Summary`).
+- **Puertos, búsqueda y examen de dispositivos** no tienen herramienta: solo se inician tocando la pantalla.
+
 ## Ajustes compartidos (módulo `familia/`)
 `android/familia` trae los Ajustes que toda la familia copia de Stone: Temas y personalización (`LookPage`: vista previa,
 tema, acento con «Mío», tamaño de letra, icono), Pantalla inmersiva, Idioma, Conexión IPC con Gateway Hub, Opiniones y sugerencias (con

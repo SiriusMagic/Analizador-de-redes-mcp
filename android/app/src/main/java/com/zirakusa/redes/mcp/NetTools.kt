@@ -24,6 +24,10 @@ import com.zirakusa.redes.data.LanMemory
 import com.zirakusa.redes.data.LanResult
 import com.zirakusa.redes.data.Notice
 import com.zirakusa.redes.data.Role
+import com.zirakusa.redes.data.Ask
+import com.zirakusa.redes.data.Asked
+import com.zirakusa.redes.data.Requests
+import com.zirakusa.redes.data.Secrets
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -37,6 +41,8 @@ interface NetData {
     fun nearby(): List<AccessPoint>
     /** Runs a speed test and keeps it; [com.zirakusa.redes.data.Busy] when one is running. */
     suspend fun speedTest(): Result
+    /** Leaves [ask] waiting for the person, who answers inside Redes. */
+    fun ask(ask: Ask): Asked
     fun zone(): ZoneId = ZoneId.systemDefault()
     fun now(): Long = System.currentTimeMillis()
     /** «Señal»: the Wi‑Fi readings in memory (while Redes is open) and the access point changes of your own network. */
@@ -72,7 +78,8 @@ class ToolFailure(val code: String, message: String) : Exception(message)
 
 /**
  * Redes' MCP tools: the connection now, the Wi‑Fi networks nearby with channel advice, and the speed tests made; with a
- * read-and-write token the AI can also run a test (it uses data, so on mobile data only when asked to).
+ * read-and-write token the AI can also run a test on Wi‑Fi; where data costs money the person confirms it inside Redes.
+ * No tool opens a port, looks for devices or checks one.
  */
 object NetTools {
     class Tool(val name: String, val description: String, val write: Boolean, val schema: JSONObject)
@@ -95,8 +102,9 @@ object NetTools {
             "and what the connection is good for.", false, schema(emptyList(), "limit" to prop("integer", "1–50, default 10."))),
         Tool("network_speed_result", "One speed test by its id (from network_speed_history).", false,
             schema(listOf("id"), "id" to prop("integer", "From network_speed_history."))),
-        Tool("network_speed_test", "Runs a speed test now (about 20 seconds; uses up to 120 MB, 30 MB on mobile data with data saver) and keeps it.",
-            true, schema(emptyList(), "allow_mobile" to prop("boolean", "Also run on mobile data (it uses the user's data). Default false."))),
+        Tool("network_speed_test", "Runs a speed test now (about 20 seconds; uses up to 120 MB, 30 MB on mobile data with data saver) and keeps it. " +
+            "On mobile data or a metered Wi‑Fi it only asks: the person confirms inside Redes (needs_confirmation).",
+            true, schema(emptyList(), "allow_mobile" to prop("boolean", "Ask the person to run it on mobile data (it uses their data). Default false."))),
         Tool("network_signal", "The connected Wi‑Fi's signal now (dBm, band and channel width, link speed down/up) with its readings of the last " +
             "minutes (taken every ~2 s while Redes is open) and the last access point changes (roaming) of the user's own network.", false,
             schema(emptyList(), "minutes" to prop("integer", "1–5, default 5: how far back the readings go."))),
@@ -176,7 +184,7 @@ object NetTools {
                 val all = data.lanTests()
                 if (all.isEmpty()) throw ToolFailure("NOT_FOUND", "No tests between phones yet: the user opens Redes › Velocidad › Entre dispositivos on two phones of the same Wi‑Fi.")
                 JSONObject().put("total", all.size).put("tests", JSONArray(all.take(n).map { r ->
-                    JSONObject().put("at", time(r.at, data)).put("peer", r.peer).put("address", r.address.ifBlank { JSONObject.NULL }).put("download_mbps", r.down).put("upload_mbps", r.up)
+                    JSONObject().put("at", time(r.at, data)).put("peer", named(r.peer)).put("address", r.address.ifBlank { JSONObject.NULL }).put("download_mbps", r.down).put("upload_mbps", r.up)
                         .put("ping_ms", r.ping).put("jitter_ms", r.jitter)
                 })).put("note", "Both phones on the same access point: each byte crosses the air twice, so about half of one hop.")
             }
@@ -194,7 +202,7 @@ object NetTools {
             "network_notices" -> limit(args, 10, 20).let { n ->
                 val (on, list) = data.notices()
                 JSONObject().put("enabled", on).put("notices", JSONArray(list.take(n).map { e ->
-                    JSONObject().put("at", time(e.at, data)).put("kind", e.kind.key).put("network", e.ssid)
+                    JSONObject().put("at", time(e.at, data)).put("kind", e.kind.key).put("network", named(e.ssid))
                         .put("from_channel", if (e.fromChannel > 0) e.fromChannel else JSONObject.NULL).put("to_channel", if (e.toChannel > 0) e.toChannel else JSONObject.NULL)
                 }))
             }
@@ -237,11 +245,11 @@ object NetTools {
     /** A device without its address or hardware address: id, role, kind, name, sources and the user's checks. */
     private fun device(id: Int, d: Device, data: NetData, detail: Boolean): JSONObject {
         val o = JSONObject().put("id", id).put("role", d.role.key).put("kind", d.kind.key)
-            .put("name", d.name.ifBlank { if (d.role == Role.ME) "this phone" else JSONObject.NULL })
+            .put("name", if (d.name.isNotBlank()) named(d.name) else if (d.role == Role.ME) "this phone" else JSONObject.NULL)
             .put("sources", JSONArray(d.sources.map { it.key })).put("runs_redes", d.redes)
         if (detail) o.put("said", JSONArray(d.hints.map { h ->
-            JSONObject().put("source", h.source.key).put("name", h.name.ifBlank { JSONObject.NULL }).put("kind", h.kind?.key ?: JSONObject.NULL)
-                .put("detail", h.detail.ifBlank { JSONObject.NULL })
+            JSONObject().put("source", h.source.key).put("name", named(h.name.ifBlank { null })).put("kind", h.kind?.key ?: JSONObject.NULL)
+                .put("detail", named(h.detail.ifBlank { null }))
         }))
         data.lan().note(d.ip)?.let { n ->
             n.ping?.let { p -> o.put("ping", JSONObject().put("average_ms", p.average ?: JSONObject.NULL).put("loss_percent", p.lossPercent).put("readings", p.count).put("at", time(n.pingAt, data))) }
@@ -256,12 +264,13 @@ object NetTools {
         val name = if (args.has("name")) (args.opt("name") as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: throw ToolFailure("BAD_ARGUMENT", "«name» is a network name.")
             else own?.ssid ?: throw ToolFailure("BAD_ARGUMENT", "The phone is not on a named Wi‑Fi now: pass «name».")
         val aps = data.nearby()
-        val same = ApCompare.same(aps, name)
+        // The name as it left, or as it is.
+        val same = ApCompare.same(aps, name).ifEmpty { aps.firstOrNull { it.ssid.isNotEmpty() && Secrets.mask(it.ssid) == name }?.let { ApCompare.same(aps, it.ssid) }.orEmpty() }
         if (same.isEmpty()) throw ToolFailure("NOT_FOUND", if (aps.isEmpty()) "No Wi‑Fi list yet: the user has to allow «Wi‑Fi cercanas» in Redes."
             else "No access point named «$name» in the last scan.")
         val rows = ApCompare.rows(aps, same.map { it.bssid }.take(12), own)
         val best = ApCompare.best(rows)
-        return JSONObject().put("network", name).put("access_points", JSONArray(rows.mapIndexed { i, r ->
+        return JSONObject().put("network", named(name)).put("access_points", JSONArray(rows.mapIndexed { i, r ->
             JSONObject().put("n", i + 1).put("band", r.ap.band?.key ?: JSONObject.NULL).put("channel", r.ap.channel).put("width_mhz", r.ap.widthMhz)
                 .put("signal_dbm", r.ap.dbm).put("signal", r.level.key).put("distance_m", Math.round(r.metres * 10) / 10.0)
                 .put("channel_load", r.load).put("connected", r.connected).put("best", r === best)
@@ -273,7 +282,7 @@ object NetTools {
         val o = JSONObject().put("link", s.link.key).put("online", s.online).put("metered", s.metered)
             .put("addresses", JSONArray(s.addresses)).put("gateway", s.gateway).put("dns", JSONArray(s.dns)).put("private_dns", s.privateDns)
         s.wifi?.let { w ->
-            o.put("wifi", JSONObject().put("name", w.ssid ?: JSONObject.NULL).put("signal_dbm", w.dbm).put("signal", w.level.key)
+            o.put("wifi", JSONObject().put("name", named(w.ssid)).put("signal_dbm", w.dbm).put("signal", w.level.key)
                 .put("band", w.band?.key ?: JSONObject.NULL).put("channel", w.channel).put("link_mbps", w.linkMbps)
                 .put("generation", if (w.generation > 0) w.generation else JSONObject.NULL).put("security", w.security?.key ?: JSONObject.NULL)
                 .put("width_mhz", if (w.widthMhz > 0) w.widthMhz else JSONObject.NULL)
@@ -290,7 +299,7 @@ object NetTools {
         val aps = data.nearby()
         val own = data.status().wifi
         val o = JSONObject().put("total", aps.size).put("networks", JSONArray(aps.take(limit).map { ap ->
-            JSONObject().put("name", ap.ssid.ifEmpty { "(hidden)" }).put("signal_dbm", ap.dbm).put("band", ap.band?.key ?: JSONObject.NULL)
+            JSONObject().put("name", named(ap.ssid.ifEmpty { "(hidden)" })).put("signal_dbm", ap.dbm).put("band", ap.band?.key ?: JSONObject.NULL)
                 .put("channel", ap.channel).put("width_mhz", ap.widthMhz).put("security", ap.security.key).put("yours", own?.bssid != null && own.bssid.equals(ap.bssid, true))
         }))
         if (aps.isEmpty()) o.put("note", "No list yet: the user has to allow «Wi‑Fi cercanas» in Redes (Android asks for it).")
@@ -318,21 +327,41 @@ object NetTools {
         val s = data.status()
         if (s.link == Link.NONE || !s.online) throw ToolFailure("NO_CONNECTION", "The phone has no working internet connection now.")
         if (s.link == Link.CELLULAR && !mobileOk) throw ToolFailure("ON_MOBILE_DATA", "The phone is on mobile data; a test uses the user's data. Ask the user, then call again with allow_mobile true.")
+        if (s.link == Link.CELLULAR || s.metered) return ask(s, data)
         val r = try { data.speedTest() } catch (_: com.zirakusa.redes.data.Busy) { throw ToolFailure("BUSY", "A speed test is already running on the phone.") }
         return JSONObject().put("test", result(r, data.zone()))
     }
 
+    /** Data that may cost money: the person says yes in Redes, for this network, once. */
+    private fun ask(s: Status, data: NetData): JSONObject {
+        when (data.ask(Ask(SPEED_TEST, JSONObject().put("network", s.networkName()).put("link", s.link.key).toString()))) {
+            Asked.WAITING -> Unit
+            Asked.TOO_MANY -> throw ToolFailure("TOO_MANY", "Too many requests: ${Requests.PENDING} may wait at once and ${Requests.RECENT} be made every ten minutes. Ask the person to answer the ones on the phone.")
+            Asked.SILENT -> throw ToolFailure("NOTIFICATIONS_OFF", "Redes' notifications are off, so it can't ask the person. Nothing was done.")
+        }
+        return JSONObject().put("needs_confirmation", true).put("done", false)
+            .put("message", "No test yet: this connection's data may cost money, so the person has to confirm it inside Redes. Read network_speed_history later.")
+    }
+    const val SPEED_TEST = "network_speed_test"
+
+    /** Whether the phone is still on the network the person read about. */
+    fun still(ask: Ask, s: Status): Boolean = ask.kind == SPEED_TEST && s.link != Link.NONE &&
+        runCatching { JSONObject(ask.args) }.getOrNull()?.let { it.optString("network") == s.networkName() && it.optString("link") == s.link.key } == true
+
+    /** Names (networks, devices, hosts) are free text somebody wrote: codes and keys in them stay in the phone. */
+    private fun named(name: String?): Any = name?.let { Secrets.mask(it) } ?: JSONObject.NULL
+
     private fun result(r: Result, zone: ZoneId) = JSONObject().put("id", r.id)
         .put("at", Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime().withNano(0).toString())
         .put("download_mbps", r.down).put("upload_mbps", r.up).put("ping_ms", r.ping).put("jitter_ms", r.jitter).put("link", r.link.key)
-        .put("network", r.network).put("server", r.server).put("good_for", JSONArray(r.uses.map { it.key }))
+        .put("network", named(r.network)).put("server", r.server).put("good_for", JSONArray(r.uses.map { it.key }))
 
     /** The connected Wi‑Fi only; access points by channel and signal, never their hardware addresses. */
     private fun signal(data: NetData, minutes: Int): JSONObject {
         val w = data.status().wifi ?: throw ToolFailure("NOT_FOUND", "The phone is not on Wi‑Fi now.")
         val now = data.now()
         val samples = data.signal().filter { now - it.at in 0..minutes * 60_000L }
-        val o = JSONObject().put("name", w.ssid ?: JSONObject.NULL).put("signal_dbm", w.dbm).put("signal", w.level.key)
+        val o = JSONObject().put("name", named(w.ssid)).put("signal_dbm", w.dbm).put("signal", w.level.key)
             .put("band", w.band?.key ?: JSONObject.NULL).put("width_mhz", if (w.widthMhz > 0) w.widthMhz else JSONObject.NULL).put("band_label", w.bandWidth)
             .put("channel", w.channel).put("link_mbps", JSONObject().put("down", w.downMbps).put("up", w.upMbps))
             .put("readings", JSONArray(samples.map { JSONObject().put("seconds_ago", (now - it.at) / 1000).put("dbm", it.dbm) }))
@@ -340,7 +369,7 @@ object NetTools {
             .put("readings_avg_dbm", Math.round(samples.map { it.dbm }.average()))
         else o.put("note", "No readings in memory: they are taken while Redes is open.")
         o.put("roaming", JSONArray(data.roaming().take(10).map { e: RoamEvent ->
-            JSONObject().put("at", Instant.ofEpochMilli(e.at).atZone(data.zone()).toLocalDateTime().withNano(0).toString()).put("network", e.ssid)
+            JSONObject().put("at", Instant.ofEpochMilli(e.at).atZone(data.zone()).toLocalDateTime().withNano(0).toString()).put("network", named(e.ssid))
                 .put("from_channel", e.fromChannel).put("to_channel", e.toChannel).put("before_dbm", e.dbmBefore).put("after_dbm", e.dbmAfter)
         }))
         return o
@@ -353,7 +382,7 @@ object NetTools {
 
     private fun latency(s: Status, g: List<Ping>, i: List<Ping>, data: NetData): JSONObject {
         return JSONObject().put("router", stats(g).put("address", s.gateway)).put("internet", stats(i).put("host", "speed.cloudflare.com"))
-            .put("hosts", JSONArray(data.hosts().map { (name, address, p) -> stats(p).put("host", name).put("address", address ?: JSONObject.NULL) }))
+            .put("hosts", JSONArray(data.hosts().map { (name, address, p) -> stats(p).put("host", if (name.all { it.isDigit() || it == '.' }) name else named(name)).put("address", address ?: JSONObject.NULL) }))
             .put("at", Instant.ofEpochMilli(data.now()).atZone(data.zone()).toLocalDateTime().withNano(0).toString())
     }
 

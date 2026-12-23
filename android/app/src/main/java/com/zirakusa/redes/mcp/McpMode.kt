@@ -43,6 +43,7 @@ object McpMode {
 
 /** The real connection and tests for the tools: the same history as the screens and the app's one [com.zirakusa.redes.data.Runner]. */
 class LiveData(context: Context) : NetData {
+    private val app = context.applicationContext
     private val phone = com.zirakusa.redes.Phone(context)
     private val values = SharedValues(context)
     private val main = Handler(Looper.getMainLooper())
@@ -50,6 +51,7 @@ class LiveData(context: Context) : NetData {
     override fun history() = com.zirakusa.redes.data.History(values).list()
     override fun nearby() = phone.lastScan()
     override suspend fun speedTest() = com.zirakusa.redes.Tests.runner(values).run(phone.status()).also { main.post { McpMode.onChanged() } }
+    override fun ask(ask: com.zirakusa.redes.data.Ask) = com.zirakusa.redes.AskNotes.propose(app, ask)
     override fun signal() = com.zirakusa.redes.Live.signal.ring.list()
     override fun roaming() = com.zirakusa.redes.Live.roaming(values).list()
     override fun gatewayPings() = com.zirakusa.redes.Live.latency.log.gateway.list()
