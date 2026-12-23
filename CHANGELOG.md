@@ -1,3 +1,29 @@
+# Redes 1.0.1: ningún puerto abierto hasta que tú lo permites
+
+**Instalación:** se actualiza encima de la 1.0.0 sin desinstalar (mismo certificado, SHA‑256 `63c0404f…f986cd`).
+
+- **Velocidad › Entre dispositivos:** entrar en la página ya no abre ningún puerto ni anuncia nada; solo busca otros
+  teléfonos (mDNS). El puerto se abre al tocar **«Permitir que otro teléfono mida»** y se cierra solo: al terminar la
+  prueba, a los 2 minutos sin prueba, al tocar «Cerrar puerto», al salir de la página o al dejar la app (también si se
+  apaga la pantalla). Una prueba en marcha no se corta a los 2 minutos, pero a los 3 el puerto se cierra pase lo que
+  pase. Volver a la app no lo abre otra vez.
+- **Un solo teléfono:** el primero de tu red (/24) que empieza una prueba de Redes se queda con el puerto; los demás se
+  rechazan, y se corta a quien estuviera conectado sin decir nada. Al cerrar se cortan también las conexiones abiertas.
+- **La pantalla lo dice:** «Puerto cerrado» o «Puerto abierto», la dirección, cuánto queda, con quién se mide y por qué se cerró.
+- La lista quita el teléfono que cierra su puerto y guarda una sola fila por dirección.
+- **Con Redes 1.0.0 en el otro teléfono** el protocolo es el mismo: la 1.0.0 puede medir contra la 1.0.1 cuando esta tiene
+  el puerto abierto, y al revés basta que la 1.0.0 tenga su página abierta (esa versión sigue abriendo el puerto al entrar).
+- **Preguntas UDP** (SSDP, NetBIOS, SNMP y DNS): ya se cerraban siempre; ahora «Detener» corta también la espera de SSDP, y
+  las de NetBIOS, SNMP y DNS solo reciben de la dirección a la que preguntan. La del DNS local no es parte de
+  «Descubrir»: se hace mientras «Velocidad», «Señal» o «Latencia de red» están a la vista, o en `network_latency_test`, y
+  dura 1,5 s como mucho.
+- **MCP:** sin herramienta nueva, a propósito: la IA no puede abrir el puerto. `network_lan_speed` sigue siendo de solo
+  lectura (motivo en `ROADMAP.md`, «Excluido»).
+
+**No probado en un teléfono real:** el anuncio y la búsqueda mDNS, la prueba entre dos teléfonos (tampoco con uno en 1.0.0)
+y el cierre al apagar la pantalla o dejar la app. En el ordenador sí se probó un puerto de verdad en la propia máquina: la
+prueba completa, el rechazo de un segundo par y que, al cerrar, la conexión se rechaza.
+
 # Redes 1.0.0: tu red local a fondo
 
 **Instalación:** se actualiza encima de la 0.8.3 sin desinstalar: el APK está firmado con el mismo certificado

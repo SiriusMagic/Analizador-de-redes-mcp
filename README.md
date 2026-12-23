@@ -4,14 +4,15 @@ Analizador de redes para Android en negro con acento verde. Parte de la familia 
 Brújula, Nivel, Reloj, Calendario, Inicio, QR y Clima: tu IA (Claude, ChatGPT…) puede **ver tu conexión y tus pruebas de
 velocidad** por MCP.
 
-## Estado (1.0.0)
+## Estado (1.0.1)
 
-**Actualizar a 1.0.0:** no hace falta desinstalar; el APK lleva el mismo certificado que la 0.8.3 y se conservan el
+**Actualizar a 1.0.1:** no hace falta desinstalar; el APK lleva el mismo certificado que la 1.0.0 y se conservan el
 historial, los lugares y las exploraciones.
 
 - **Tu red local (1.0.0):** «Descubrir» junta el toque a cada dirección con mDNS, SSDP/UPnP, NetBIOS y el nombre SNMP
   de solo lectura; cada dispositivo tiene su ficha con ping y una revisión de 23 puertos comunes (solo en tu red y al
-  tocar). «Velocidad › Entre dispositivos» mide la red local entre dos teléfonos con Redes. «Señal › Comparar puntos de
+  tocar). «Velocidad › Entre dispositivos» mide la red local entre dos teléfonos con Redes; el puerto está
+  cerrado hasta que tocas «Permitir que otro teléfono mida» y se cierra solo (1.0.1). «Señal › Comparar puntos de
   acceso», latencia y pérdida del DNS local, y avisos de conexión opcionales (apagados de fábrica).
 
 - **Red:** cómo estás conectado ahora (Wi‑Fi, datos móviles 4G/5G, cable o VPN), si hay internet de verdad, la señal del
@@ -35,7 +36,7 @@ historial, los lugares y las exploraciones.
 - Los permisos de ubicación y de dispositivos cercanos solo sirven para que Android muestre nombres de redes: Redes no
   lee ni guarda dónde estás. Sin anuncios ni estadísticas.
 
-APK: [`android/Redes-1.0.0.apk`](android/Redes-1.0.0.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
+APK: [`android/Redes-1.0.1.apk`](android/Redes-1.0.1.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
 Gateway Hub).
 
 ## Compilar y probar

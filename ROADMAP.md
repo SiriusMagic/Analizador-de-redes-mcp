@@ -31,3 +31,4 @@
 - Puntos de acceso vecinos medidos AP↔AP: solo los da el router de un fabricante (B), sin alternativa local.
 - Reconocer con la cámara equipos de un fabricante (B): necesita su modelo propio.
 - Herramientas MCP `network_ping`, `network_port_scan`, `network_lan_peers`, `network_lan_speed_test` y `network_ap_detail` (sugeridas por la especificación): no se ofrecen porque Arka nunca inicia búsquedas, escaneos ni pruebas contra direcciones; la persona los inicia en el teléfono y Arka solo lee los resultados (`network_devices`, `network_device_detail`, `network_lan_speed`, `network_ap_compare`).
+- Que la IA abra o cierre el puerto de «Entre dispositivos» (herramienta MCP o intención en Arka): no se ofrece porque abrir un puerto deja que otro teléfono se conecte a este; solo lo decide la persona, con un toque en la pantalla. `network_lan_speed` sigue siendo de solo lectura y no dice si el puerto está abierto.
