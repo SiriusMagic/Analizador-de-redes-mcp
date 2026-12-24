@@ -25,7 +25,7 @@ Carpeta = package (`android/app/src/main/java/com/zirakusa/redes/`):
 | `SurveyShare.kt` | «Compartir» una exploración: dibuja su mapa en un PNG de la caché y lo pasa con `SurveyFiles` (FileProvider propio) a la app que elija la persona. |
 | `MainActivity.kt` | Crea el estado, lee la conexión cada 2 s mientras está abierta (la latencia con Velocidad o Señal a la vista, y cada segundo en Latencia de red), escucha nuevas búsquedas, pide permisos (la cámara solo al crear una exploración) e «Ir al Hub». |
 
-## Quién hace cada cosa (1.0.2)
+## Quién hace cada cosa (1.0.3)
 - **La IA propone, la persona hace.** La herramienta guarda una petición congelada (`data/Requests.kt`) y `AskNotes` avisa sin
   botones ni datos; `AskDesk` la enseña entera y la hace una vez, solo si la red es la misma que cuando se pidió. La respuesta lleva
   `needs_confirmation: true, done: false`.

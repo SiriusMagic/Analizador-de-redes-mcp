@@ -4,7 +4,7 @@ Analizador de redes para Android en negro con acento verde. Parte de la familia 
 Brújula, Nivel, Reloj, Calendario, Inicio, QR y Clima: tu IA (Claude, ChatGPT…) puede **ver tu conexión y tus pruebas de
 velocidad** por MCP.
 
-## Estado (1.0.2)
+## Estado (1.0.3)
 
 **Actualizar a 1.0.1:** no hace falta desinstalar; el APK lleva el mismo certificado que la 1.0.0 y se conservan el
 historial, los lugares y las exploraciones.
@@ -36,7 +36,7 @@ historial, los lugares y las exploraciones.
 - Los permisos de ubicación y de dispositivos cercanos solo sirven para que Android muestre nombres de redes: Redes no
   lee ni guarda dónde estás. Sin anuncios ni estadísticas.
 
-APK: [`android/Redes-1.0.2.apk`](android/Redes-1.0.2.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
+APK: [`android/Redes-1.0.3.apk`](android/Redes-1.0.3.apk) (`com.zirakusa.redes`, firmado como el resto de la familia y
 Gateway Hub).
 
 ## Compilar y probar

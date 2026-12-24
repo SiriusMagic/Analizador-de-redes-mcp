@@ -43,7 +43,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Commit
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +81,9 @@ import com.zirakusa.redes.ui.RedesState
 import com.zirakusa.redes.ui.theme.RedesColors
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.ln
+import kotlin.math.sin
 
 /**
  * «Velocidad», the first tab: the profile and the app's name; the connection in one line; «Prueba de velocidad» (the gauge
@@ -72,7 +92,9 @@ import kotlin.math.ln
  */
 @Composable fun SpeedScreen(state: RedesState, actions: AppActions = AppActions(), zone: ZoneId = ZoneId.systemDefault()) {
     var page by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // On the white theme the page darkens a little towards the bottom, so its white cards stand out.
+    val backdrop = if (RedesColors.isLight) Brush.verticalGradient(listOf(RedesColors.Background, Color(0xFFF1F4F9))) else SolidColor(RedesColors.Background)
+    Column(Modifier.fillMaxSize().background(backdrop).statusBarsPadding()) {
         SpeedTopBar(state)
         // The speed test and the latency need the internet: «Sin conexión» while the phone has none.
         FamiliaOfflineBanner()
@@ -99,20 +121,24 @@ import kotlin.math.ln
         Gauge(if (running) state.live else state.last?.down ?: 0.0, when (state.phase) {
             Phase.PING -> stringResource(R.string.phase_ping); Phase.DOWNLOAD -> stringResource(R.string.download)
             Phase.UPLOAD -> stringResource(R.string.upload); else -> stringResource(R.string.download)
-        })
+        }, when (state.phase) { Phase.PING -> null; Phase.UPLOAD -> Icons.Outlined.FileUpload; else -> Icons.Outlined.FileDownload })
     }
     if (!running) state.last?.let { r ->
-        Group { Row(Modifier.padding(16.dp)) {
-            Figure(stringResource(R.string.download), num(r.down), "Mbps"); Figure(stringResource(R.string.upload), num(r.up), "Mbps")
-            Figure(stringResource(R.string.ping), "${r.ping.toInt()}", "ms"); Figure(stringResource(R.string.jitter), "${r.jitter.toInt()}", "ms")
-        } }
-        Text(stringResource(R.string.good_for), Modifier.fillMaxWidth().padding(start = 4.dp), color = RedesColors.Muted)
+        Row(Modifier.fillMaxWidth().raised(RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 16.dp).height(IntrinsicSize.Min)) {
+            Figure(stringResource(R.string.download), num(r.down), "Mbps", Icons.Outlined.FileDownload, Look.Good); FigureLine()
+            Figure(stringResource(R.string.upload), num(r.up), "Mbps", Icons.Outlined.FileUpload, Look.Warn); FigureLine()
+            Figure(stringResource(R.string.ping), "${r.ping.toInt()}", "ms", Icons.Outlined.Commit, RedesColors.Muted); FigureLine()
+            Figure(stringResource(R.string.jitter), "${r.jitter.toInt()}", "ms", Icons.Outlined.GraphicEq, RedesColors.Muted)
+        }
+        Text(stringResource(R.string.good_for), Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp), style = MaterialTheme.typography.titleMedium, color = RedesColors.Muted)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Use.entries.forEach { u ->
                 val ok = u in r.uses
-                Text((if (ok) "✓ " else "✗ ") + stringResource(useName(u)), Modifier.clip(CircleShape)
-                    .background(if (ok) Look.Good.copy(alpha = 0.15f) else RedesColors.Chip).padding(horizontal = 12.dp, vertical = 7.dp),
-                    color = if (ok) RedesColors.Text else RedesColors.Muted, fontSize = 14.sp)
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = if (ok) Look.Good else Look.Bad, fontWeight = FontWeight.Bold)) { append(if (ok) "✓ " else "✗ ") }
+                    append(stringResource(useName(u)))
+                }, Modifier.clip(CircleShape).background(if (ok) RedesColors.Card else RedesColors.Chip).border(1.dp, RedesColors.Chip, CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 9.dp), color = if (ok) RedesColors.Text else RedesColors.Muted, fontSize = 15.sp)
             }
         }
     }
@@ -159,30 +185,64 @@ import kotlin.math.ln
 
 fun num(v: Double) = if (v < 100) String.format(Locale.ROOT, "%.1f", v).replace('.', ',') else v.toInt().toString()
 
-@Composable private fun androidx.compose.foundation.layout.RowScope.Figure(label: String, value: String, unit: String) =
-    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = RedesColors.Muted, fontSize = 12.sp)
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-        Text(unit, color = RedesColors.Muted, fontSize = 12.sp)
+@Composable private fun RowScope.Figure(label: String, value: String, unit: String, icon: ImageVector, tone: Color) =
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = RedesColors.Muted, fontSize = snug(13), maxLines = 1)
+        Text(value, color = RedesColors.Text, fontSize = snug(24), fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(16.dp), tint = tone)
+            Text(unit, Modifier.padding(start = 4.dp), color = RedesColors.Muted, fontSize = snug(13), maxLines = 1)
+        }
     }
 
-/** A half ring from 0 to 1000 Mbps on a log scale (slow links still move it), with the number big in the middle. */
-@Composable private fun Gauge(mbps: Double, label: String) {
+@Composable private fun FigureLine() = Box(Modifier.width(1.dp).fillMaxHeight().background(RedesColors.Chip))
+
+/**
+ * A dial from 0 to 1000 Mbps on a log scale (slow links still move it): a thick ring from teal to green with a soft glow and
+ * a bright dot at its end, fine ticks inside, and the number big in the middle.
+ */
+@Composable private fun Gauge(mbps: Double, label: String, icon: ImageVector?) {
     val f by animateFloatAsState((ln(1 + mbps) / ln(1001.0)).toFloat().coerceIn(0f, 1f), tween(400), label = "gauge")
-    val track = RedesColors.Chip; val fill = RedesColors.Accent
-    Box(Modifier.size(260.dp, 180.dp), contentAlignment = Alignment.BottomCenter) {
-        Canvas(Modifier.size(240.dp)) {
-            val w = 18.dp.toPx()
-            val box = Size(size.width - w, size.height - w)
-            drawArc(track, 150f, 240f, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
-            drawArc(fill, 150f, 240f * f, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
+    val track = if (RedesColors.isLight) Color(0xFFDDE2EA) else RedesColors.Chip; val face = RedesColors.Card; val light = RedesColors.isLight
+    val start = Look.Teal; val end = Look.Mint
+    Box(Modifier.size(280.dp, 262.dp), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.size(280.dp)) {
+            val w = 16.dp.toPx(); val c = center; val r = size.minDimension / 2 - 22.dp.toPx()
+            val at = Offset(c.x - r, c.y - r); val box = Size(r * 2, r * 2)
+            fun point(angle: Float, radius: Float) = Math.toRadians(angle.toDouble()).let { Offset(c.x + radius * cos(it).toFloat(), c.y + radius * sin(it).toFloat()) }
+            // The halo: green light around the ring, fading out.
+            if (f > 0f) drawCircle(Brush.radialGradient(0.70f to end.copy(alpha = 0f), 0.80f to end.copy(alpha = if (light) 0.22f else 0.16f), 1f to end.copy(alpha = 0f), center = c, radius = size.minDimension / 2), size.minDimension / 2)
+            drawArc(track, FROM, SWEEP, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+            // The colours turn with the ring, so its first point (at the lower left) is teal and its last one green.
+            if (f > 0f) rotate(FROM - SEAM, c) {
+                drawArc(Brush.sweepGradient(0f to start, SEAM / 360f to start, (SEAM + SWEEP * 0.6f) / 360f to end, 1f to end, center = c),
+                    SEAM, SWEEP * f, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            val inner = r - w / 2 - 8.dp.toPx()
+            drawCircle(face, inner, c)
+            for (i in 0..TICKS) {
+                val main = i % 6 == 0; val angle = FROM + SWEEP * i / TICKS
+                val on = i <= f * TICKS
+                drawLine((if (on) end else track).copy(alpha = if (main) 1f else 0.6f), point(angle, inner - 4.dp.toPx()), point(angle, inner - (if (main) 16 else 11).dp.toPx()),
+                    (if (main) 2.5f else 1.2f).dp.toPx(), StrokeCap.Round)
+            }
+            if (f > 0f) point(FROM + SWEEP * f, r).let { drawCircle(end.copy(alpha = 0.35f), w * 0.75f, it); drawCircle(Color.White, w * 0.32f, it) }
         }
-        Column(Modifier.padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num(mbps), fontSize = 52.sp, fontWeight = FontWeight.Light)
-            Text("Mbps · $label", color = RedesColors.Muted, fontSize = 14.sp)
+        Column(Modifier.height(280.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(num(mbps), color = RedesColors.Text, fontSize = snug(54), lineHeight = snug(58), fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("Mbps", color = RedesColors.Muted, fontSize = snug(16))
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = RedesColors.Muted)
+                Text(label, Modifier.padding(start = 4.dp), color = RedesColors.Muted, fontSize = snug(15))
+            }
         }
     }
 }
+/** Where the ring starts (lower left), how far it goes, its ticks, and room before the seam of the gradient for its round end. */
+private const val FROM = 140f
+private const val SWEEP = 260f
+private const val TICKS = 48
+private const val SEAM = 20f
 
 fun useName(u: Use) = when (u) {
     Use.BROWSE -> R.string.use_browse; Use.MUSIC -> R.string.use_music; Use.VIDEO_HD -> R.string.use_hd; Use.VIDEO_4K -> R.string.use_4k

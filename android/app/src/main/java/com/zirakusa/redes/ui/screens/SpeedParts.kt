@@ -54,8 +54,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -88,8 +92,18 @@ object Look {
     val Warn = Color(0xFFFF9800)
     val Bad = Color(0xFFE53935)
     val Good = Color(0xFF4CAF50)
+    /** The two ends of the dial's ring. */
+    val Teal = Color(0xFF2BB9C0)
+    val Mint = Color(0xFF45DC82)
     val Rounded = RoundedCornerShape(12.dp)
 }
+
+/** A size in sp that grows with the phone's letters only up to 1.2 times: for the few texts in a narrow, fixed place. */
+@Composable fun snug(sp: Int) = LocalDensity.current.fontScale.let { (sp * minOf(it, 1.2f) / it).sp }
+
+/** A card that stands out of the page: a soft shadow on the white theme, a thin edge on all. */
+@Composable fun Modifier.raised(shape: RoundedCornerShape) = this.then(if (RedesColors.isLight) Modifier.shadow(6.dp, shape, ambientColor = Color(0x33405070), spotColor = Color(0x33405070)) else Modifier)
+    .clip(shape).background(RedesColors.Card).border(1.dp, RedesColors.Chip, shape)
 
 /** The top of «Velocidad»: the profile circle (Ajustes) on the left, the app's name with the Wi‑Fi in the middle. */
 @Composable fun SpeedTopBar(state: RedesState, action: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -300,23 +314,22 @@ fun msTone(ms: Double?) = when { ms == null -> RedesColors.Muted; ms < 100 -> Lo
 
 @Composable private fun RowScope.PathNode(icon: ImageVector, title: String, detail: String, status: String? = null, tone: Color = Look.Good) =
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(RedesColors.Chip), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(36.dp), tint = RedesColors.Text)
+        Box(Modifier.size(64.dp).raised(RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(34.dp), tint = RedesColors.Muted)
         }
-        Text(title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = RedesColors.Text, textAlign = TextAlign.Center,
+        Text(title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge.copy(fontSize = snug(16), lineHeight = snug(22)), color = RedesColors.Text, textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = RedesColors.Muted, textAlign = TextAlign.Center)
-        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium, color = tone)
+        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = snug(12), lineHeight = snug(16)), color = RedesColors.Muted, textAlign = TextAlign.Center)
+        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium.copy(fontSize = snug(14)), color = tone, textAlign = TextAlign.Center)
     }
 
-/** The line between two nodes, at the height of their icons: green and solid, or dashed (Wi‑Fi, or no Internet). */
-@Composable private fun Connector(solid: Boolean, chevron: Boolean) = Box(Modifier.width(36.dp).height(64.dp), contentAlignment = Alignment.Center) {
-    val green = Look.Good
-    Canvas(Modifier.fillMaxWidth().height(2.dp)) {
-        drawLine(green, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height,
-            pathEffect = if (solid) null else PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-    }
-    if (chevron) Box(Modifier.size(24.dp).clip(CircleShape).background(RedesColors.Card).border(1.5.dp, green, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = green)
+/** The line between two nodes, at the height of their icons: an arrow or a line, green, or dashed (Wi‑Fi, or no Internet). */
+@Composable private fun Connector(solid: Boolean, chevron: Boolean) = Canvas(Modifier.width(48.dp).height(64.dp).padding(horizontal = 2.dp)) {
+    val y = size.height / 2; val line = 2.5.dp.toPx()
+    drawLine(Brush.horizontalGradient(listOf(Look.Teal, Look.Mint)), Offset(line, y), Offset(size.width - line, y), line, StrokeCap.Round,
+        if (solid) null else PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())))
+    if (chevron) 6.dp.toPx().let { a ->
+        val tip = Offset(size.width - line, y)
+        drawLine(Look.Mint, tip, Offset(tip.x - a, y - a), line, StrokeCap.Round); drawLine(Look.Mint, tip, Offset(tip.x - a, y + a), line, StrokeCap.Round)
     }
 }

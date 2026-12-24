@@ -1,3 +1,18 @@
+# Redes 1.0.3: «Velocidad» con el medidor nuevo
+
+> **No probado en un teléfono real.** Las pantallas se revisaron en el ordenador: tema claro, tema negro y letra grande.
+
+**«Velocidad», con el diseño pedido**
+- **Medidor redondo** con anillo de azul verdoso a verde, marcas por dentro, brillo suave y un punto donde acaba. La velocidad va grande en
+  el centro. La escala sigue siendo logarítmica, de 0 a 1000 Mbps: media vuelta no es la mitad de la velocidad.
+- **Descarga, subida, ping y jitter** en una tarjeta con relieve, con su icono y una línea entre cada uno.
+- **«Sirve para»** con pastillas de borde fino: ✓ verde si alcanza y ✗ roja si no.
+- **Internet → punto de acceso → teléfono** con tarjetas en relieve y una flecha verde.
+- Con letra muy grande, los textos de estos sitios estrechos crecen hasta 1,2 veces para no cortarse.
+
+Solo cambia el aspecto: las mediciones, los permisos y lo que puede pedir la IA son los de la 1.0.2, así que no hay
+herramienta MCP ni frase de Arka nuevas («mide mi velocidad» sigue igual).
+
 # Redes 1.0.2: gastar tus datos lo decides tú, no la IA
 
 > **No probado en un teléfono real.** Pasa las pruebas en el ordenador, con datos inventados y ataques simulados.

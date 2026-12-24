@@ -27,6 +27,8 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.zirakusa.redes.data.BleDevice
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.zirakusa.redes.data.History
 import com.zirakusa.redes.data.HostAnswer
 import com.zirakusa.redes.data.Hosts
@@ -187,6 +189,31 @@ class ScreenshotsTest {
         shot("speed-like-screenshots")
         compose.onNodeWithText("Todos los resultados").performClick()
         compose.onNodeWithText("Aún no hay pruebas. Toca «Iniciar prueba de velocidad».").assertExists()
+    }
+
+    /** «Velocidad» after a test, as in the owner's design: the dial, the four figures and what it is good for; also dark and with large letters. */
+    @Config(qualifiers = "es-w411dp-h1100dp-xhdpi")
+    @Test fun speedDial() {
+        val status = Status(Link.WIFI, true, false, WifiNow("Casa", "aa:bb:cc:00:00:09", -49, 5180, 866, 5, Security.WPA2, widthMhz = 80), addresses = listOf("192.168.1.41"), gateway = "192.168.1.1")
+        val state = RedesState(values, Runner(History(values), FakeServer(), Settings(values)), { status }, { emptyList() }, model = "Infinix X6873")
+        state.canName = true; state.refresh()
+        // Just measured: only the test itself writes these.
+        fun <T : Any> put(name: String, value: T) = RedesState::class.java.getDeclaredMethod(name, value.javaClass).apply { isAccessible = true }.invoke(state, value)
+        put("setLast", Result(0, 1_763_700_000_000, 231.0, 21.9, 58.0, 22.0, Link.WIFI, "Casa", "UIO"))
+        put("setOrigin", com.zirakusa.redes.data.Origin("UIO", "2001:db8:c1aa:8010:bf12:1b6a:e001:5d8", ""))
+        var mode by androidx.compose.runtime.mutableStateOf(com.zirakusa.redes.ui.theme.ThemeMode.LIGHT); var font by androidx.compose.runtime.mutableStateOf(1f)
+        compose.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, font)) {
+                RedesTheme(mode, state.accent) { RedesApp(state) }
+            }
+        }
+        compose.onAllNodesWithText("231").assertCountEquals(2)                                  // the dial and its figure
+        listOf("21,9", "58", "22").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("✓ Navegar", "✓ Video 4K", "✗ Juegos en línea").forEach { compose.onNodeWithText(it).assertExists() }
+        shot("speed-dial")
+        mode = com.zirakusa.redes.ui.theme.ThemeMode.BLACK; shot("speed-dial-dark")
+        mode = com.zirakusa.redes.ui.theme.ThemeMode.LIGHT; font = 1.5f; shot("speed-dial-large")
     }
 
     /** «Señal» with the owner's screenshots: Wi‑Fi (Señal, Rendimiento, Latencia), Celular with two SIMs, and the floor plan. */
